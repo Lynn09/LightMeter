@@ -56,7 +56,7 @@ final class CameraManager: NSObject, ObservableObject {
             assistDisplay.frame = nil
         }
         if let zoneReading, ProcessInfo.processInfo.systemUptime - zoneReading.time > 0.5 {
-            self.zoneReading = nil
+            self.zoneFrame = nil
         }
         rangefinder.expire(at: ProcessInfo.processInfo.systemUptime)
         guard let startedAt = startupRequestedAt, error == nil else { return }
@@ -108,7 +108,8 @@ final class CameraManager: NSObject, ObservableObject {
     nonisolated(unsafe) private var assistBusy = false
     nonisolated(unsafe) private var nextAssistTime: TimeInterval = 0
 
-    @Published private(set) var zoneReading: ZoneMeteringReading?
+    @Published private var zoneFrame: ZoneFrame?
+    var zoneReading: ZoneMeteringReading? { zoneFrame?.reading }
     nonisolated(unsafe) private var zonesEnabled = false
 
     nonisolated(unsafe) private var zoneTransform: CGAffineTransform?
@@ -126,17 +127,18 @@ final class CameraManager: NSObject, ObservableObject {
             nextAssistTime = 0
             return true
         }
-        if changed { zoneReading = nil }
+        if changed { zoneFrame = nil }
     }
 
-    func captureZones() -> ZoneMeteringReading? {
-        guard isRunning, let zoneReading, zoneReading.isStable,
-              ProcessInfo.processInfo.systemUptime - zoneReading.time <= 0.5 else {
+    func captureZones() -> (frame: ZoneFrame, image: CGImage)? {
+        guard isRunning, let zoneFrame, let zoneReading, zoneReading.isStable,
+              viewToSensor() == zoneFrame.viewToSensor,
+              ProcessInfo.processInfo.systemUptime - zoneReading.time <= 0.5, let image = zoneFrame.snapshot() else {
             meteringMessage = "分区测光尚未稳定，请稍后重试。"
             return nil
         }
         meteringMessage = nil
-        return zoneReading
+        return (zoneFrame, image)
     }
 
     private func viewToSensor() -> CGAffineTransform? {
@@ -159,7 +161,7 @@ final class CameraManager: NSObject, ObservableObject {
         assistDisplay.frame = nil
     }
 
-    private func displayAssist(_ image: CGImage?, zones: ZoneMeteringReading?, generation: Int, time: TimeInterval) {
+    private func displayAssist(_ image: CGImage?, zones: ZoneFrame?, generation: Int, time: TimeInterval) {
         // Refresh the crop on the main actor; never block video delivery on layout.
         let crop = zonesEnabled ? viewToSensor() : nil
         let current = frameLock.withLock {
@@ -169,8 +171,8 @@ final class CameraManager: NSObject, ObservableObject {
         }
         guard current, isRunning, ProcessInfo.processInfo.systemUptime - time < 0.5 else { return }
         if let zones {
-            zoneReading = zones
-            if zones.isStable && meteringMessage != nil { meteringMessage = nil }
+            zoneFrame = zones
+            if zones.reading.isStable && meteringMessage != nil { meteringMessage = nil }
         }
         guard let image, let layer = registeredPreviewLayer, !layer.bounds.isEmpty else { return }
 
@@ -288,7 +290,7 @@ final class CameraManager: NSObject, ObservableObject {
 
     /// 停止相机会话
     func stopSession() {
-        zoneReading = nil
+        zoneFrame = nil
         frameLock.withLock { assistGeneration += 1 }
         assistDisplay.frame = nil
         #if DEBUG
@@ -682,11 +684,11 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             let stable = device.map { !$0.isAdjustingExposure && abs($0.exposureTargetOffset) <= 0.2 } ?? false
             let cameraID = device?.uniqueID
             assistQueue.async(execute: DispatchWorkItem { [weak self] in
-                var reading: ZoneMeteringReading?
+                var reading: ZoneFrame?
                 if let transform, let ev, let cameraID {
                     reading = ZoneMeteringReading.measure(buffer, viewToSensor: transform,
                         cameraEV: ev, calibration: Self.calibration(for: cameraID),
-                        cameraID: cameraID, isStable: stable, time: now, divisions: divisions)
+                        cameraID: cameraID, isStable: stable, time: now, divisions: divisions).map { ZoneFrame(reading: $0, buffer: buffer, viewToSensor: transform) }
                 }
                 let image = settings?.render(buffer)
                 Task { @MainActor [weak self, reading] in

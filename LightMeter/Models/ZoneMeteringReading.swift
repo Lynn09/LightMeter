@@ -67,3 +67,34 @@ struct ZoneMeteringReading: Equatable, Sendable {
                     cameraID: cameraID, isStable: isStable, time: time)
     }
 }
+
+import VideoToolbox
+
+/// Retain one immutable camera sample with its original crop, never a stream of frames.
+final class ZoneFrame: @unchecked Sendable {
+    let reading: ZoneMeteringReading
+    let viewToSensor: CGAffineTransform
+    private let buffer: CVPixelBuffer
+
+    init(reading: ZoneMeteringReading, buffer: CVPixelBuffer, viewToSensor: CGAffineTransform) {
+        self.reading = reading
+        self.buffer = buffer
+        self.viewToSensor = viewToSensor
+    }
+
+    func snapshot() -> CGImage? {
+        var image: CGImage?
+        guard VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &image) == noErr else { return nil }
+        return image
+    }
+
+    func overlay(_ settings: PreviewAssist) -> CGImage? {
+        settings.render(buffer)
+    }
+
+    func transform(image: CGImage, size: CGSize) -> CGAffineTransform {
+        CGAffineTransform(scaleX: 1 / CGFloat(image.width), y: 1 / CGFloat(image.height))
+            .concatenating(viewToSensor.inverted())
+            .concatenating(CGAffineTransform(scaleX: size.width, y: size.height))
+    }
+}

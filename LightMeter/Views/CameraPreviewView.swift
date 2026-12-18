@@ -36,6 +36,8 @@ struct CameraPreviewView: View {
     var meteringMessage: String?
     var previewCompensation = 0.0
     var assistDisplay: PreviewAssistDisplay?
+    var frozen: (frame: ZoneFrame, image: CGImage)?
+    var assistMode: PreviewAssist.Mode = .off
 
     // MARK: - Body
 
@@ -63,6 +65,11 @@ struct CameraPreviewView: View {
                         }
                 } else {
                     Color.black
+                }
+                if let frozen {
+                    FrozenPreview(frame: frozen.frame, image: frozen.image, mode: assistMode, compensation: previewCompensation)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
 
                 // 测光点标记覆盖层
@@ -258,5 +265,43 @@ private struct PreviewAssistOverlay: View {
                     .transformEffect(frame.transform)
             }
         }
+    }
+}
+
+private struct FrozenPreview: View {
+    let frame: ZoneFrame
+    let image: CGImage
+    let mode: PreviewAssist.Mode
+    let compensation: Double
+    private struct Rendering: Equatable {
+        let mode: PreviewAssist.Mode
+        let compensation: Double
+    }
+    @State private var overlay: CGImage?
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.black
+            mapped(image, size: proxy.size)
+            (compensation > 0 ? Color.white : Color.black)
+                .opacity(ExposureCalculator.previewOverlayOpacity(stops: compensation))
+            if let overlay { mapped(overlay, size: proxy.size) }
+        }
+        .task(id: Rendering(mode: mode, compensation: compensation)) {
+            overlay = nil
+            guard mode != .off else { return }
+            let settings = PreviewAssist(mode: mode, compensation: compensation)
+            let result = await Task.detached(priority: .userInitiated) { [frame] in
+                frame.overlay(settings)
+            }.value
+            if !Task.isCancelled { overlay = result }
+        }
+    }
+
+    private func mapped(_ source: CGImage, size: CGSize) -> some View {
+        Image(decorative: source, scale: 1)
+            .resizable()
+            .frame(width: CGFloat(source.width), height: CGFloat(source.height))
+            .transformEffect(frame.transform(image: source, size: size))
     }
 }

@@ -22,6 +22,7 @@ struct MainMeteringView: View {
     private enum Control { case film, aperture, shutter }
     @State private var expandedControl: Control?
 
+    @State private var frozen: (frame: ZoneFrame, image: CGImage)?
     @State private var assistMode: PreviewAssist.Mode = .off
     @State private var showBulb = false
     @State private var showSettings = false
@@ -73,7 +74,8 @@ struct MainMeteringView: View {
                 isMetering: isMeteringMode && cameraManager.isMetering,
                 meteringMessage: isMeteringMode ? cameraManager.meteringMessage : nil,
                 previewCompensation: viewModel.previewCompensation,
-                assistDisplay: cameraManager.assistDisplay
+                assistDisplay: cameraManager.assistDisplay,
+                frozen: showingFrozen ? frozen : nil, assistMode: assistMode
             )
             .frame(maxHeight: .infinity)
             .overlay {
@@ -88,6 +90,7 @@ struct MainMeteringView: View {
             .onAppear { updateZoneSampling() }
             .onChange(of: assistMode) { _ in updateAssist() }
             .onChange(of: viewModel.previewCompensation) { _ in updateAssist() }
+            .onChange(of: showingFrozen) { _ in updateAssist() }
             .onChange(of: isMeteringMode) { _ in updateAssist() }
             .overlay(alignment: .topLeading) {
                 if isMeteringMode && expandedControl != .film && !cameraManager.isMetering && cameraManager.meteringMessage == nil {
@@ -215,8 +218,12 @@ struct MainMeteringView: View {
         }
     }
 
+    private var showingFrozen: Bool {
+        viewModel.mode == .zones && frozen != nil && !viewModel.meteringPoints.isEmpty
+    }
+
     private func updateAssist() {
-        cameraManager.configureAssist(mode: isMeteringMode ? assistMode : .off,
+        cameraManager.configureAssist(mode: isMeteringMode && !showingFrozen ? assistMode : .off,
                                       compensation: viewModel.previewCompensation)
     }
 
@@ -412,10 +419,12 @@ struct MainMeteringView: View {
         HStack(spacing: 4) {
             Button {
                 if needsZoneReading {
-                    guard let reading = cameraManager.captureZones() else { return }
-                    viewModel.lockZones(reading)
+                    guard let capture = cameraManager.captureZones() else { return }
+                    viewModel.lockZones(capture.frame.reading)
+                    frozen = capture
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 } else {
+                    frozen = nil
                     viewModel.unlockZones()
                 }
             } label: {
@@ -441,6 +450,7 @@ struct MainMeteringView: View {
     }
 
     private func clearScene() {
+        frozen = nil
         cameraManager.cancelMetering()
         if cameraManager.rangefinder.isLocked { cameraManager.toggleDistanceLock() }
         expandedControl = nil

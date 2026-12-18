@@ -44,6 +44,16 @@ enum ZoneMeteringTests {
                 precondition(abs(grid!.cells.reduce(0) { $0 + $1.relativeEV }) < 0.0001)
             } else { precondition(grid == nil) }
         }
+        let crop = CGAffineTransform(a: 0, b: -1, c: 0.6, d: 0, tx: 0.2, ty: 1)
+        let frozen = ZoneFrame(reading: portrait, buffer: buffer, viewToSensor: crop)
+        let image = frozen.snapshot()!
+        let overlay = frozen.overlay(PreviewAssist(mode: .warnings, compensation: 0))!
+        for source in [image, overlay] {
+            let transform = frozen.transform(image: source, size: CGSize(width: 300, height: 400))
+            let corner = CGPoint(x: CGFloat(source.width) * 0.2, y: CGFloat(source.height)).applying(transform)
+            precondition(abs(corner.x) < 0.001 && abs(corner.y) < 0.001)
+        }
+        precondition(frozen.reading == portrait)
         print("ZoneMeteringTests passed")
     }
 }

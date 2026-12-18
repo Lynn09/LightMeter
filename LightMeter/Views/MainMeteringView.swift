@@ -31,6 +31,7 @@ struct MainMeteringView: View {
     var body: some View {
         VStack(spacing: 0) {
             TopToolbar(currentFilm: viewModel.selectedFilm,
+                       calibration: viewModel.filmCalibration,
                        effectiveISO: viewModel.effectiveISO,
                        currentEV: viewModel.selectedPoint?.ev ?? viewModel.currentExposure.ev,
                        lockedDistance: cameraManager.rangefinder.isLocked ? cameraManager.rangefinder.meters : nil,
@@ -295,8 +296,8 @@ struct MainMeteringView: View {
                     }
                 } else {
                     ZoneScaleView(
-                        minZone: viewModel.selectedFilm.minZone,
-                        maxZone: viewModel.selectedFilm.maxZone,
+                        minZone: viewModel.filmCalibration.minZone,
+                        maxZone: viewModel.filmCalibration.maxZone,
                         meteringPoints: viewModel.meteringPoints,
                         onShutterOffsetChange: { offset in
                             viewModel.updateShutterDragOffset(offset)
@@ -410,6 +411,7 @@ struct MainMeteringView: View {
                     }
                     Button("恢复标称 ISO \(viewModel.selectedFilm.iso)") { viewModel.setEI(viewModel.selectedFilm.iso) }
                 }
+                FilmCalibrationView(film: viewModel.selectedFilm, calibration: $viewModel.filmCalibration)
                 Section("相机与镜头") {
                     Toggle("仅使用整档", isOn: Binding(get: { viewModel.fullStops }, set: viewModel.setFullStops))
                     Picker("镜头焦距", selection: $focalLength) {

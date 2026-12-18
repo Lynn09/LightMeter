@@ -77,6 +77,7 @@ class MeteringViewModel: ObservableObject {
         if let film = FilmPreset.allPresets.first(where: { $0.packagingImageName == defaults.string(forKey: "meter.film") }) {
             selectedFilm = film
         }
+        filmCalibration = FilmCalibration.load(for: selectedFilm, defaults: defaults)
         if let data = defaults.data(forKey: "meter.records"),
            let saved = try? JSONDecoder().decode([FrameRecord].self, from: data) {
             records = saved
@@ -158,7 +159,10 @@ class MeteringViewModel: ObservableObject {
         get { mode == .rangefinder }
         set { mode = newValue ? .rangefinder : activeMethod }
     }
-    @Published var selectedFilm: FilmPreset = .provia100F
+    @Published private(set) var selectedFilm: FilmPreset = .provia100F
+    @Published var filmCalibration = FilmCalibration.load(for: .provia100F, defaults: nil) {
+        didSet { updateExposureParameters() }
+    }
     @Published var meteringPoints: [MeteringPoint] = []
     @Published var selectedPointId: UUID?
     @Published var currentExposure = ExposureResult.default
@@ -232,6 +236,7 @@ class MeteringViewModel: ObservableObject {
     func selectFilm(_ film: FilmPreset) {
         if film != selectedFilm && frameCount > 0 { startRoll() }
         selectedFilm = film
+        filmCalibration = FilmCalibration.load(for: film, defaults: defaults)
         effectiveISO = film.iso
         saveSettings()
         clearShutterAdjustment()
@@ -293,9 +298,9 @@ class MeteringViewModel: ObservableObject {
         if settings.shutterSpeed > 30 { return "请使用 B 门" }
         if let actual = ExposureCalculator.ev100(aperture: settings.aperture, duration: settings.shutterSpeed, iso: Double(effectiveISO)),
            abs(actual - ev + currentExposure.adjustment) > 0.56 { return "超出光圈范围" }
-        let positions = meteringPoints.map { 5 + $0.ev - ev + currentExposure.adjustment }
-        let high = positions.contains { $0 > Double(selectedFilm.maxZone) + 0.001 }
-        let low = positions.contains { $0 < Double(selectedFilm.minZone) - 0.001 }
+        let risks = meteringPoints.map { filmCalibration.risk(relativeEV: $0.ev - ev + currentExposure.adjustment) }
+        let high = risks.contains(.highlight)
+        let low = risks.contains(.shadow)
         if high && low { return "高光和暗部超出参考范围" }
         if high { return "高光超出参考范围" }
         if low { return "暗部超出参考范围" }
@@ -316,9 +321,9 @@ class MeteringViewModel: ObservableObject {
         switch activeMethod == .spot || selectedPoint != nil || evs.count == 1 ? .average : strategy {
         case .average: placement = 0
         case .balanced:
-            placement = ExposureCalculator.optimalPlacement(zones: zones, minZone: selectedFilm.minZone, maxZone: selectedFilm.maxZone)
-        case .highlights: placement = Double(selectedFilm.maxZone) - (zones.max() ?? 5)
-        case .shadows: placement = Double(selectedFilm.minZone) - (zones.min() ?? 5)
+            placement = ExposureCalculator.optimalPlacement(zones: zones, minZone: filmCalibration.minZone, maxZone: filmCalibration.maxZone)
+        case .highlights: placement = filmCalibration.maxZone - (zones.max() ?? 5)
+        case .shadows: placement = filmCalibration.minZone - (zones.min() ?? 5)
         }
         let compensation = placement + (isManualExposure ? manualExposureOffset : 0) - shutterSpeedOffset - dragShutterOffset
         baseShutterSpeed = settings(ev: meanEV, adjustment: placement).shutterSpeed

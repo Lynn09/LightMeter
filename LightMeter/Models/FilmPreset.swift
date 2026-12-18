@@ -248,3 +248,61 @@ extension Color {
     .padding()
     .preferredColorScheme(.dark)
 }
+
+// MARK: - Film latitude relative to Zone V
+
+/// Limits in thirds of a stop. Presets are estimates, and overrides describe the user's process.
+struct FilmCalibration: Equatable, Sendable {
+    enum Risk { case shadow, safe, highlight }
+
+    static let shadowRange = -15 ... -1
+    static let highlightRange = 1 ... 15
+    let shadowThirds: Int
+    let highlightThirds: Int
+    let isCustom: Bool
+
+    var shadowEV: Double { Double(shadowThirds) / 3 }
+    var highlightEV: Double { Double(highlightThirds) / 3 }
+    var minZone: Double { 5 + shadowEV }
+    var maxZone: Double { 5 + highlightEV }
+
+    init(shadowThirds: Int, highlightThirds: Int, isCustom: Bool = true) {
+        self.shadowThirds = shadowThirds
+        self.highlightThirds = highlightThirds
+        self.isCustom = isCustom
+    }
+
+    func risk(relativeEV: Double) -> Risk {
+        if relativeEV < shadowEV - 0.001 { return .shadow }
+        if relativeEV > highlightEV + 0.001 { return .highlight }
+        return .safe
+    }
+
+    func displayRange(for film: FilmPreset) -> String {
+        guard isCustom else { return film.zoneRange }
+        return String(format: "−%.1f…+%.1f EV", -shadowEV, highlightEV)
+    }
+
+    // Preset UUIDs are regenerated on launch. The package identifier is stable across launches.
+    private static func key(for film: FilmPreset) -> String {
+        "film.latitude.thirds.\(film.packagingImageName)"
+    }
+
+    static func load(for film: FilmPreset, defaults: UserDefaults? = .standard) -> Self {
+        guard let limits = defaults?.array(forKey: key(for: film)) as? [Int], limits.count == 2,
+              shadowRange.contains(limits[0]), highlightRange.contains(limits[1]) else {
+            return Self(shadowThirds: (film.minZone - 5) * 3, highlightThirds: (film.maxZone - 5) * 3,
+                        isCustom: false)
+        }
+        return Self(shadowThirds: limits[0], highlightThirds: limits[1])
+    }
+
+    func save(for film: FilmPreset, defaults: UserDefaults = .standard) {
+        let key = Self.key(for: film)
+        if isCustom {
+            defaults.set([shadowThirds, highlightThirds], forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
+}

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TopToolbar: View {
     let currentFilm: FilmPreset
+    let calibration: FilmCalibration
     let effectiveISO: Int
     let currentEV: Double?
     let lockedDistance: Double?
@@ -17,7 +18,7 @@ struct TopToolbar: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(currentFilm.name).font(.headline)
                         HStack(spacing: 6) {
-                            Text(currentFilm.zoneRange)
+                            Text(calibration.displayRange(for: currentFilm))
                             if let lockedDistance {
                                 Label(String(format: "%.2f m", lockedDistance), systemImage: "lock.fill")
                                     .foregroundStyle(.orange)

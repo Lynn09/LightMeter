@@ -68,17 +68,17 @@ struct ExposureCalculator {
     static func distanceToLatitude(zone: Double, minZone: Int, maxZone: Int) -> Double {
         max(Double(minZone) - zone, zone - Double(maxZone), 0)
     }
-    static func optimalPlacement(zones: [Double], minZone: Int, maxZone: Int) -> Double {
+    static func optimalPlacement(zones: [Double], minZone: Double, maxZone: Double) -> Double {
         guard let low = zones.min(), let high = zones.max(), minZone <= maxZone else { return 0 }
         let mean = zones.reduce(0, +) / Double(zones.count)
-        let lower = Double(minZone) - low
-        let upper = Double(maxZone) - high
+        let lower = minZone - low
+        let upper = maxZone - high
         let shift = lower <= upper ? min(upper, max(lower, 5 - mean)) : (lower + upper) / 2
         return min(5, max(-5, shift))
     }
     static func calculateOptimalAdjustment(zones: [Int], minZone: Int, maxZone: Int,
                                            step: Double = 0.05, range: ClosedRange<Double> = -5...5) -> Double {
-        min(range.upperBound, max(range.lowerBound, optimalPlacement(zones: zones.map(Double.init), minZone: minZone, maxZone: maxZone)))
+        min(range.upperBound, max(range.lowerBound, optimalPlacement(zones: zones.map(Double.init), minZone: Double(minZone), maxZone: Double(maxZone))))
     }
     static func nearestStandardShutter(_ value: Double) -> Double {
         guard value > 0, value.isFinite else { return baseShutterSpeed }

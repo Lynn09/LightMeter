@@ -101,6 +101,19 @@ enum MeteringPipelineTests {
         check(restored.lockedShutter == nil, "Only one priority at a time")
         let depth = ExposureCalculator.depthOfField(meters: 2.7, focalLength: 50, aperture: 4, circle: 0.03)!
         check(abs(depth.near - 2.395) < 0.01 && abs(depth.far - 3.094) < 0.01, "Depth of field uses consistent units")
+        let custom = FilmCalibration(shadowThirds: -7, highlightThirds: 10)
+        custom.save(for: .provia100F, defaults: defaults)
+        let latitude = MeteringViewModel(defaults: defaults)
+        latitude.selectFilm(.provia100F)
+        latitude.mode = .metering
+        latitude.addMeteringPoint(x: 0, y: 0, ev100: 10)
+        latitude.addMeteringPoint(x: 1, y: 1, ev100: 14.4)
+        check(latitude.exposureWarning == nil, "Personal latitude accepts a shadow at -2.2 EV")
+        latitude.strategy = .highlights
+        check(abs(latitude.currentExposure.adjustment - (10.0 / 3 - 2.2)) < 0.001, "Placement retains thirds")
+        latitude.strategy = .average
+        latitude.filmCalibration = FilmCalibration.load(for: .provia100F, defaults: nil)
+        check(latitude.exposureWarning == "暗部超出参考范围", "Changing latitude immediately updates the warning")
         print("MeteringPipelineTests passed")
     }
 }

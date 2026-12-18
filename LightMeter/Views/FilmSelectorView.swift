@@ -15,7 +15,7 @@ struct FilmSelectorView: View {
                                     .resizable().scaledToFit().frame(width: 34, height: 42)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(film.name).font(.subheadline.bold())
-                                    Text("ISO \(film.iso) · \(film.zoneRange)").font(.caption2)
+                                    Text("ISO \(film.iso) · \(FilmCalibration.load(for: film, defaults: .standard).displayRange(for: film))").font(.caption2)
                                     Text(film.localizedDescription).font(.caption2).foregroundStyle(.secondary)
                                 }
                             }

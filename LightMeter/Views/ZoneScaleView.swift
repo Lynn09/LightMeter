@@ -9,10 +9,10 @@ struct ZoneScaleView: View {
     // MARK: - Properties
 
     /// 宽容度最小 Zone（仅用于显示高亮框位置）
-    let minZone: Int
+    let minZone: Double
 
     /// 宽容度最大 Zone（仅用于显示高亮框位置）
-    let maxZone: Int
+    let maxZone: Double
 
     /// 测光点数组
     let meteringPoints: [MeteringPoint]

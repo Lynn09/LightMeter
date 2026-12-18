@@ -505,6 +505,9 @@ struct MainMeteringView: View {
                         Text("4×5 · 0.10 mm").tag(0.10)
                     }
                 }
+                Section("关于 LightMeter") {
+                    NavigationLink("隐私与测试反馈") { FeedbackView() }
+                }
             }
             .navigationTitle("胶卷与器材")
             .toolbar { Button("完成") { showSettings = false } }
@@ -543,5 +546,45 @@ struct MainMeteringView: View {
 
     private func toggle(_ control: Control) {
         expandedControl = expandedControl == control ? nil : control
+    }
+}
+
+private struct FeedbackView: View {
+    @State private var copied = false
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let release = info?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = info?["CFBundleVersion"] as? String ?? "—"
+        return "LightMeter \(release) (\(build))"
+    }
+
+    var body: some View {
+        List {
+            Section("测试反馈") {
+                Text(version)
+                Text("在 TestFlight 中打开 LightMeter，选择发送反馈。可粘贴下方模板，补充复现步骤。提交前请检查截图中是否有私人信息。")
+                Button {
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": """
+                    \(version)
+                    iPhone 型号与 iOS 版本：
+                    测光模式、胶片和 EI：
+                    操作步骤：
+                    预期结果：
+                    实际结果：
+                    对照测光表读数（可选）：
+                    """]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+                    copied = true
+                } label: {
+                    Label(copied ? "已复制反馈模板" : "复制反馈模板", systemImage: "doc.on.doc")
+                }
+            }
+            Section("隐私") {
+                Text("相机画面和深度数据在设备上处理。分区锁定的画面只暂存在内存中，解锁或清空本张即可释放。可在系统设置中关闭相机权限。")
+                Text("胶片标定、偏好和你主动记录的拍摄参数保存在本机。删除 App 会移除本机应用数据。LightMeter 不上传画面或记录，也不进行广告追踪。")
+                Text("复制模板只写入本机剪贴板，10 分钟后过期。只有你主动通过 TestFlight 提交反馈，开发者才会收到反馈内容。")
+            }
+        }
+        .navigationTitle("隐私与测试反馈")
     }
 }

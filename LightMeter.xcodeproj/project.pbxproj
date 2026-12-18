@@ -32,6 +32,7 @@
 		27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000005 /* CameraMeteringReading.swift */; };
 		27BF00000000000000000008 /* PreviewAssist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000008 /* PreviewAssist.swift */; };
 		27BF0000000000000000000A /* ZoneMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000A /* ZoneMeteringReading.swift */; };
+		27BF0000000000000000000C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000C; };
 		27BF00000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000006; };
 /* End PBXBuildFile section */
 
@@ -63,6 +64,7 @@
 		27AF00000000000000000005 /* CameraMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMeteringReading.swift; sourceTree = "<group>"; };
 		27AF00000000000000000008 /* PreviewAssist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAssist.swift; sourceTree = "<group>"; };
 		27AF0000000000000000000A /* ZoneMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneMeteringReading.swift; sourceTree = "<group>"; };
+		27AF0000000000000000000C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		27AF00000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -123,6 +125,7 @@
 		A01057C35C248096046CD8A8 /* LightMeter */ = {
 			isa = PBXGroup;
 			children = (
+				27AF0000000000000000000C /* PrivacyInfo.xcprivacy */,
 				27AF00000000000000000006 /* Assets.xcassets */,
 				538367AB8E6535F926279438 /* Info.plist */,
 				4F4BAB4CD2C382B32711F111 /* LightMeterApp.swift */,
@@ -204,7 +207,7 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		27CF00000000000000000006 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (27BF00000000000000000006 /* Assets.xcassets in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
+		27CF00000000000000000006 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (27BF0000000000000000000C /* PrivacyInfo.xcprivacy in Resources */, 27BF00000000000000000006 /* Assets.xcassets in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */

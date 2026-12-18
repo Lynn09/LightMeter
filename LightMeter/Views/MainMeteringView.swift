@@ -76,7 +76,15 @@ struct MainMeteringView: View {
                 assistDisplay: cameraManager.assistDisplay
             )
             .frame(maxHeight: .infinity)
+            .overlay {
+                if viewModel.mode == .zones {
+                    ZoneMeteringOverlay(viewModel: viewModel, reading: cameraManager.zoneReading)
+                        .allowsHitTesting(false)
+                }
+            }
             .onAppear { updateAssist() }
+            .onChange(of: needsZoneReading) { enabled in cameraManager.setZoneMeteringEnabled(enabled) }
+            .onAppear { cameraManager.setZoneMeteringEnabled(needsZoneReading) }
             .onChange(of: assistMode) { _ in updateAssist() }
             .onChange(of: viewModel.previewCompensation) { _ in updateAssist() }
             .onChange(of: isMeteringMode) { _ in updateAssist() }
@@ -126,6 +134,7 @@ struct MainMeteringView: View {
                     HStack(spacing: 0) {
                         methodButton(.spot, label: "单点测光", symbol: "circle.fill")
                         methodButton(.metering, label: "多点测光", symbol: "circle.grid.2x2.fill")
+                        methodButton(.zones, label: "九区测光", symbol: "square.grid.3x3.fill")
                     }
                     .padding(2)
                     .background(.black.opacity(0.74), in: Capsule())
@@ -271,6 +280,14 @@ struct MainMeteringView: View {
             Group {
                 if let warning = viewModel.exposureWarning {
                     Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                } else if viewModel.activeMethod == .zones {
+                    if !viewModel.meteringPoints.isEmpty {
+                        Text("九区读数已锁定 · 数字为相对中灰的 EV")
+                    } else if cameraManager.zoneReading?.isStable == true {
+                        Text("九区估算 · 点击锁键固定同一帧的读数")
+                    } else {
+                        Text("等待曝光稳定 · 请保持取景")
+                    }
                 } else if viewModel.meteringPoints.isEmpty {
                     Text(viewModel.activeMethod == .spot ? "瞄准中央方框，按下测光键" : "轻点画面添加测光点")
                 } else if let low = viewModel.meteringPoints.map(\.ev).min(),
@@ -356,6 +373,8 @@ struct MainMeteringView: View {
                     }
                     .accessibilityLabel("中央测光")
                     .disabled(!cameraManager.isRunning || cameraManager.isMetering)
+                } else if viewModel.activeMethod == .zones {
+                    zoneActions
                 } else {
                     Menu {
                         Picker("曝光策略", selection: $viewModel.strategy) {
@@ -368,6 +387,42 @@ struct MainMeteringView: View {
                 }
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    private var needsZoneReading: Bool {
+        viewModel.mode == .zones && viewModel.meteringPoints.isEmpty
+    }
+
+    private var zoneActions: some View {
+        HStack(spacing: 4) {
+            Button {
+                if needsZoneReading {
+                    guard let reading = cameraManager.captureZones() else { return }
+                    viewModel.lockZones(reading)
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                } else {
+                    viewModel.unlockZones()
+                }
+            } label: {
+                Image(systemName: needsZoneReading ? "lock.open" : "lock.fill")
+                    .foregroundStyle(needsZoneReading ? Color.white : .yellow)
+                    .frame(width: 44, height: 44)
+                    .background(.white.opacity(0.12), in: Circle())
+            }
+            .accessibilityLabel(needsZoneReading ? "锁定九区读数" : "恢复实时九区测光")
+            .disabled(needsZoneReading && cameraManager.zoneReading?.isStable != true)
+            Button {
+                let strategies = ExposureStrategy.allCases
+                let next = (strategies.firstIndex(of: viewModel.strategy) ?? 0) + 1
+                viewModel.strategy = strategies[next % strategies.count]
+            } label: {
+                Text(viewModel.strategy.rawValue)
+                    .font(.footnote)
+                    .frame(minWidth: 48, minHeight: 44)
+            }
+            .accessibilityLabel("切换曝光策略")
+            .accessibilityValue(viewModel.strategy.rawValue)
         }
     }
 

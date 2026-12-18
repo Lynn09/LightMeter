@@ -75,7 +75,7 @@ struct CameraPreviewView: View {
                         .shadow(radius: 2)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                } else {
+                } else if mode == .rangefinder {
                     CenterRangefinderView(isLocked: isDistanceLocked)
                 }
             }

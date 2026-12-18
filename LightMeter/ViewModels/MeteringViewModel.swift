@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 
-enum ViewfinderMode { case spot, metering, rangefinder }
+enum ViewfinderMode: String { case spot, metering, zones, rangefinder }
 
 enum ExposureStrategy: String, CaseIterable {
     case average = "平均"
@@ -54,8 +54,7 @@ class MeteringViewModel: ObservableObject {
     }
 
     func newFrame() {
-        inactivePoints.removeAll()
-        inactiveSelection = nil
+        savedMethods.removeAll()
         selectedPointId = nil
         meteringPoints.removeAll()
         clearShutterAdjustment()
@@ -90,9 +89,11 @@ class MeteringViewModel: ObservableObject {
         let time = defaults.double(forKey: "meter.shutter")
         if apertures.contains(aperture) { lockedAperture = aperture }
         else if shutters.contains(time) { lockedShutter = time }
-        if defaults.bool(forKey: "meter.multi") {
-            mode = .metering
-            activeMethod = .metering
+        let previous = defaults.string(forKey: "meter.method").flatMap(ViewfinderMode.init(rawValue:))
+        let method = previous ?? (defaults.bool(forKey: "meter.multi") ? .metering : .spot)
+        if method != .rangefinder {
+            mode = method
+            activeMethod = method
         }
         updateExposureParameters()
     }
@@ -138,20 +139,17 @@ class MeteringViewModel: ObservableObject {
         updateExposureParameters()
     }
 
-    private var inactivePoints: [MeteringPoint] = []
-    private var inactiveSelection: UUID?
+    private var savedMethods: [ViewfinderMode: (points: [MeteringPoint], selection: UUID?)] = [:]
     private(set) var activeMethod: ViewfinderMode = .spot
     @Published var mode: ViewfinderMode = .spot {
         didSet {
             guard mode != .rangefinder, activeMethod != mode else { return }
+            savedMethods[activeMethod] = (meteringPoints, selectedPointId)
             activeMethod = mode
-            defaults?.set(mode == .metering, forKey: "meter.multi")
-            let previousPoints = meteringPoints
-            meteringPoints = inactivePoints
-            inactivePoints = previousPoints
-            let previousSelection = selectedPointId
-            selectedPointId = inactiveSelection
-            inactiveSelection = previousSelection
+            defaults?.set(mode.rawValue, forKey: "meter.method")
+            let saved = savedMethods.removeValue(forKey: mode)
+            meteringPoints = saved?.points ?? []
+            selectedPointId = saved?.selection
             updateExposureParameters()
         }
     }
@@ -251,6 +249,28 @@ class MeteringViewModel: ObservableObject {
         meteringPoints.append(point)
         updateExposureParameters()
     }
+    func lockZones(_ reading: ZoneMeteringReading) {
+        guard mode == .zones, reading.isStable, reading.cells.count == 9,
+              reading.cells.allSatisfy({ $0.ev100.isFinite }) else { return }
+        selectedPointId = nil
+        meteringPoints = reading.cells.enumerated().map { index, cell in
+            var point = MeteringPoint(x: (CGFloat(index % 3) + 0.5) / 3,
+                                      y: (CGFloat(index / 3) + 0.5) / 3,
+                                      color: MeteringPoint.nextColor(for: index), ev: cell.ev100)
+            point.cameraID = reading.cameraID
+            point.rawEV100 = reading.rawEV100 + cell.relativeEV
+            point.isClipped = cell.isClipped
+            return point
+        }
+        updateExposureParameters()
+    }
+
+    func unlockZones() {
+        guard mode == .zones else { return }
+        meteringPoints.removeAll()
+        updateExposureParameters()
+    }
+
     func remeterPoint(id: UUID, reading: CameraMeteringReading) {
         guard let index = meteringPoints.firstIndex(where: { $0.id == id }), reading.ev100.isFinite else { return }
         meteringPoints[index].ev = reading.ev100
@@ -265,7 +285,9 @@ class MeteringViewModel: ObservableObject {
             }
         }
         apply(to: &meteringPoints)
-        apply(to: &inactivePoints)
+        for method in savedMethods.keys {
+            apply(to: &savedMethods[method]!.points)
+        }
         updateExposureParameters()
     }
     func deleteMeteringPoint(id: UUID) {
@@ -304,17 +326,16 @@ class MeteringViewModel: ObservableObject {
         if high && low { return "高光和暗部超出参考范围" }
         if high { return "高光超出参考范围" }
         if low { return "暗部超出参考范围" }
+        if meteringPoints.contains(where: { $0.isClipped }) { return "预览有亮暗截断 · 分区读数为估算" }
         return nil
     }
 
-    private func updateExposureParameters() {
-        guard !meteringPoints.isEmpty else {
-            currentExposure = ExposureResult(aperture: lockedAperture ?? 8, shutterSpeed: .nan,
-                                             iso: effectiveISO, ev: .nan, adjustment: 0, compensation: 0)
-            return
-        }
-        let evs = meteringPoints.map(\.ev)
-        let meanEV = evs.reduce(0, +) / Double(evs.count)
+    func liveZoneOffsets(_ reading: ZoneMeteringReading) -> [Double] {
+        let placement = strategyPlacement(evs: reading.cells.map(\.ev100), meanEV: reading.ev100)
+        return reading.cells.map { $0.relativeEV + placement + previewCompensation }
+    }
+
+    private func strategyPlacement(evs: [Double], meanEV: Double) -> Double {
         // Zone placement is relative to this scene; absolute EV is never clipped to Zone 0...X.
         let zones = evs.map { 5 + $0 - meanEV }
         let placement: Double
@@ -325,6 +346,18 @@ class MeteringViewModel: ObservableObject {
         case .highlights: placement = filmCalibration.maxZone - (zones.max() ?? 5)
         case .shadows: placement = filmCalibration.minZone - (zones.min() ?? 5)
         }
+        return placement
+    }
+
+    private func updateExposureParameters() {
+        guard !meteringPoints.isEmpty else {
+            currentExposure = ExposureResult(aperture: lockedAperture ?? 8, shutterSpeed: .nan,
+                                             iso: effectiveISO, ev: .nan, adjustment: 0, compensation: 0)
+            return
+        }
+        let evs = meteringPoints.map(\.ev)
+        let meanEV = evs.reduce(0, +) / Double(evs.count)
+        let placement = strategyPlacement(evs: evs, meanEV: meanEV)
         let compensation = placement + (isManualExposure ? manualExposureOffset : 0) - shutterSpeedOffset - dragShutterOffset
         baseShutterSpeed = settings(ev: meanEV, adjustment: placement).shutterSpeed
         let result = settings(ev: meanEV, adjustment: compensation)

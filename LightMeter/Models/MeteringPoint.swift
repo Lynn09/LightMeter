@@ -40,6 +40,7 @@ struct MeteringPoint: Identifiable, Equatable, Hashable {
     var zonePosition: Double?
     var rawEV100: Double?
     var cameraID: String?
+    var isClipped = false
 
     // 新增：存储该点独立的曝光参数（光圈锁定模式下）
     var exposureParams: ExposureParams?

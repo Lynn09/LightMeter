@@ -19,6 +19,7 @@
 		6B697BA7CABA9BBD44771C56 /* MeteringPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44659025A2122CFFF06FC7C /* MeteringPoint.swift */; };
 		C8F505A44B5D303E05ADB9C4 /* ExposureCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */; };
 		CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 160944A873C68C8AB79474C6 /* FilmSelectorView.swift */; };
+		27BF0000000000000000000B /* ZoneMeteringOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000B /* ZoneMeteringOverlay.swift */; };
 		27BF00000000000000000009 /* FilmCalibrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000009 /* FilmCalibrationView.swift */; };
 		E2825F6D9C8BAFD56F68BEDD /* LightMeterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F4BAB4CD2C382B32711F111 /* LightMeterApp.swift */; };
 		E7A906B3CC83B7300254ADDF /* ApertureSelectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6C6136F994F1FFD082DD59 /* ApertureSelectorView.swift */; };
@@ -30,12 +31,14 @@
 		27BF00000000000000000004 /* CameraStartupRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000004 /* CameraStartupRecovery.swift */; };
 		27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000005 /* CameraMeteringReading.swift */; };
 		27BF00000000000000000008 /* PreviewAssist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000008 /* PreviewAssist.swift */; };
+		27BF0000000000000000000A /* ZoneMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000A /* ZoneMeteringReading.swift */; };
 		27BF00000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000006; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		05CC5449066C71C1FEB3A67E /* LightMeter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LightMeter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		160944A873C68C8AB79474C6 /* FilmSelectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmSelectorView.swift; sourceTree = "<group>"; };
+		27AF0000000000000000000B /* ZoneMeteringOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneMeteringOverlay.swift; sourceTree = "<group>"; };
 		27AF00000000000000000009 /* FilmCalibrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmCalibrationView.swift; sourceTree = "<group>"; };
 		3BFEE8A837DC50B195470871 /* ZoneScaleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneScaleView.swift; sourceTree = "<group>"; };
 		4F4BAB4CD2C382B32711F111 /* LightMeterApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightMeterApp.swift; sourceTree = "<group>"; };
@@ -59,6 +62,7 @@
 		27AF00000000000000000004 /* CameraStartupRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStartupRecovery.swift; sourceTree = "<group>"; };
 		27AF00000000000000000005 /* CameraMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMeteringReading.swift; sourceTree = "<group>"; };
 		27AF00000000000000000008 /* PreviewAssist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAssist.swift; sourceTree = "<group>"; };
+		27AF0000000000000000000A /* ZoneMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneMeteringReading.swift; sourceTree = "<group>"; };
 		27AF00000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -71,6 +75,7 @@
 				59A159C394AA47B93E3EA360 /* CameraPreviewView.swift */,
 				FB7F154D4A143F8CB91C3796 /* ExposureInfoView.swift */,
 				160944A873C68C8AB79474C6 /* FilmSelectorView.swift */,
+				27AF0000000000000000000B /* ZoneMeteringOverlay.swift */,
 				27AF00000000000000000009 /* FilmCalibrationView.swift */,
 				D13E0B369CC2FD3A8F8E43C3 /* MainMeteringView.swift */,
 				27AF00000000000000000007 /* LongExposureView.swift */,
@@ -134,6 +139,7 @@
 			children = (
 				27AF00000000000000000005 /* CameraMeteringReading.swift */,
 				27AF00000000000000000008 /* PreviewAssist.swift */,
+				27AF0000000000000000000A /* ZoneMeteringReading.swift */,
 				27AF00000000000000000004 /* CameraStartupRecovery.swift */,
 				27AF00000000000000000001 /* RangefinderReading.swift */,
 				886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */,
@@ -208,6 +214,7 @@
 			files = (
 				27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */,
 				27BF00000000000000000008 /* PreviewAssist.swift in Sources */,
+				27BF0000000000000000000A /* ZoneMeteringReading.swift in Sources */,
 				27BF00000000000000000004 /* CameraStartupRecovery.swift in Sources */,
 				27BF00000000000000000003 /* CenterRangefinderView.swift in Sources */,
 				27BF00000000000000000002 /* LiDARDepthReceiver.swift in Sources */,
@@ -219,6 +226,7 @@
 				F9C612DF6166805EFB782EF1 /* ExposureInfoView.swift in Sources */,
 				33CA67A1ACB6BC402D3AF4AA /* FilmPreset.swift in Sources */,
 				CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */,
+				27BF0000000000000000000B /* ZoneMeteringOverlay.swift in Sources */,
 				27BF00000000000000000009 /* FilmCalibrationView.swift in Sources */,
 				E2825F6D9C8BAFD56F68BEDD /* LightMeterApp.swift in Sources */,
 				64631C282BDBDD187B04C57F /* MainMeteringView.swift in Sources */,

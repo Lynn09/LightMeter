@@ -114,6 +114,40 @@ enum MeteringPipelineTests {
         latitude.strategy = .average
         latitude.filmCalibration = FilmCalibration.load(for: .provia100F, defaults: nil)
         check(latitude.exposureWarning == "暗部超出参考范围", "Changing latitude immediately updates the warning")
+        let matrix = MeteringViewModel(defaults: defaults)
+        matrix.mode = .spot
+        matrix.addMeteringPoint(x: 0.5, y: 0.5, ev100: 11)
+        matrix.mode = .metering
+        matrix.addMeteringPoint(x: 0, y: 0, ev100: 12)
+        matrix.selectPoint(id: matrix.meteringPoints[0].id)
+        matrix.mode = .zones
+        let cells = (-4...4).map { index in
+            ZoneMeteringReading.Cell(ev100: 10 + Double(index), relativeEV: Double(index), isClipped: index == 4)
+        }
+        let sample = ZoneMeteringReading(cells: cells, rawEV100: 9.5, ev100: 10,
+                                         cameraID: "wide", isStable: true, time: 1)
+        matrix.strategy = .highlights
+        let live = matrix.liveZoneOffsets(sample)
+        matrix.lockZones(sample)
+        check(matrix.meteringPoints.count == 9 && matrix.currentExposure.ev == 10, "All nine cells share one exposure")
+        check(matrix.meteringPoints.last?.isClipped == true, "Keep clipping flags after lock")
+        for (index, point) in matrix.meteringPoints.enumerated() {
+            check(abs(point.zonePosition! - 5 - live[index]) < 0.001, "Lock preserves live placement")
+        }
+        matrix.mode = .metering
+        check(matrix.selectedPoint?.ev == 12, "Manual point selection survives zone mode")
+        matrix.applyCalibration(cameraID: "wide", offset: 1)
+        matrix.mode = .spot
+        check(matrix.currentExposure.ev == 11, "Spot remains independent")
+        matrix.mode = .zones
+        matrix.showRangefinder = true
+        matrix.showRangefinder = false
+        check(matrix.currentExposure.ev == 10.5, "Restore locked zones with revised camera calibration")
+        matrix.unlockZones()
+        check(matrix.meteringPoints.isEmpty && !matrix.currentExposure.ev.isFinite, "Unlock clears the previous frame")
+        matrix.newFrame()
+        matrix.mode = .spot
+        check(matrix.meteringPoints.isEmpty, "New frame clears all three methods")
         print("MeteringPipelineTests passed")
     }
 }

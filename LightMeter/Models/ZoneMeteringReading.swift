@@ -1,0 +1,69 @@
+import Foundation
+import CoreGraphics
+import CoreVideo
+
+/// Nine simultaneous estimates from a processed preview. Tone mapping and clipping
+/// limit accuracy, and device exposure metadata can lag the frame during AE changes.
+struct ZoneMeteringReading: Equatable, Sendable {
+    struct Cell: Equatable, Sendable {
+        let ev100: Double
+        let relativeEV: Double
+        let isClipped: Bool
+    }
+
+    let cells: [Cell] // Row-major in viewfinder coordinates.
+    let rawEV100: Double
+    let ev100: Double
+    let cameraID: String
+    let isStable: Bool
+    let time: TimeInterval
+
+    // Approximate inverse sRGB transfer. The same lookup is shared by all frames.
+    private static let linear: [Double] = (0...255).map {
+        let v = Double($0) / 255
+        return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+    }
+
+    static func measure(_ buffer: CVPixelBuffer, viewToSensor: CGAffineTransform,
+                        cameraEV: Double, calibration: Double, cameraID: String,
+                        isStable: Bool, time: TimeInterval) -> Self? {
+        guard cameraEV.isFinite, calibration.isFinite, time.isFinite,
+              viewToSensor.a * viewToSensor.d != viewToSensor.b * viewToSensor.c,
+              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+        let width = CGFloat(CVPixelBufferGetWidth(buffer))
+        let height = CGFloat(CVPixelBufferGetHeight(buffer))
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        var offsets: [(ev: Double, clipped: Bool)] = []
+        // Equal-area stratified samples keep the workload independent of camera resolution.
+        let side = 16
+        for cell in 0..<9 {
+            var total = 0.0
+            var clipped = 0
+            for y in 0..<side {
+                for x in 0..<side {
+                    let u = (CGFloat(cell % 3 * side + x) + 0.5) / CGFloat(3 * side)
+                    let v = (CGFloat(cell / 3 * side + y) + 0.5) / CGFloat(3 * side)
+                    let p = CGPoint(x: u, y: v).applying(viewToSensor)
+                    guard p.x >= 0, p.y >= 0, p.x < 1, p.y < 1 else { return nil }
+                    let address = Int(p.y * height) * stride + Int(p.x * width) * 4
+                    let rgb = base.advanced(by: address).assumingMemoryBound(to: UInt8.self)
+                    let light = 0.2126 * linear[Int(rgb[2])] + 0.7152 * linear[Int(rgb[1])] + 0.0722 * linear[Int(rgb[0])]
+                    total += light
+                    if light <= linear[3] || light >= linear[252] { clipped += 1 }
+                }
+            }
+            let count = side * side
+            let luminance = max(linear[3], total / Double(count))
+            offsets.append((log2(luminance / 0.18), clipped * 10 >= count))
+        }
+        let mean = offsets.reduce(0) { $0 + $1.ev } / Double(offsets.count)
+        let cells = offsets.map {
+            Cell(ev100: cameraEV + calibration + $0.ev, relativeEV: $0.ev - mean, isClipped: $0.clipped)
+        }
+        return Self(cells: cells, rawEV100: cameraEV + mean, ev100: cameraEV + mean + calibration,
+                    cameraID: cameraID, isStable: isStable, time: time)
+    }
+}

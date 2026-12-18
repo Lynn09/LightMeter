@@ -55,6 +55,9 @@ final class CameraManager: NSObject, ObservableObject {
         if let frame = assistDisplay.frame, ProcessInfo.processInfo.systemUptime - frame.time > 0.5 {
             assistDisplay.frame = nil
         }
+        if let zoneReading, ProcessInfo.processInfo.systemUptime - zoneReading.time > 0.5 {
+            self.zoneReading = nil
+        }
         rangefinder.expire(at: ProcessInfo.processInfo.systemUptime)
         guard let startedAt = startupRequestedAt, error == nil else { return }
         let elapsed = ProcessInfo.processInfo.systemUptime - startedAt
@@ -105,6 +108,44 @@ final class CameraManager: NSObject, ObservableObject {
     nonisolated(unsafe) private var assistBusy = false
     nonisolated(unsafe) private var nextAssistTime: TimeInterval = 0
 
+    @Published private(set) var zoneReading: ZoneMeteringReading?
+    nonisolated(unsafe) private var zonesEnabled = false
+
+    nonisolated(unsafe) private var zoneTransform: CGAffineTransform?
+
+    func setZoneMeteringEnabled(_ enabled: Bool) {
+        let transform = enabled ? viewToSensor() : nil
+        let changed = frameLock.withLock {
+            guard zonesEnabled != enabled else { return false }
+            zonesEnabled = enabled
+            zoneTransform = transform
+            assistGeneration += 1
+            nextAssistTime = 0
+            return true
+        }
+        if changed { zoneReading = nil }
+    }
+
+    func captureZones() -> ZoneMeteringReading? {
+        guard isRunning, let zoneReading, zoneReading.isStable,
+              ProcessInfo.processInfo.systemUptime - zoneReading.time <= 0.5 else {
+            meteringMessage = "分区测光尚未稳定，请稍后重试。"
+            return nil
+        }
+        meteringMessage = nil
+        return zoneReading
+    }
+
+    private func viewToSensor() -> CGAffineTransform? {
+        guard let layer = registeredPreviewLayer, !layer.bounds.isEmpty else { return nil }
+        let bounds = layer.bounds
+        let origin = layer.captureDevicePointConverted(fromLayerPoint: CGPoint(x: bounds.minX, y: bounds.minY))
+        let x = layer.captureDevicePointConverted(fromLayerPoint: CGPoint(x: bounds.maxX, y: bounds.minY))
+        let y = layer.captureDevicePointConverted(fromLayerPoint: CGPoint(x: bounds.minX, y: bounds.maxY))
+        return CGAffineTransform(a: x.x - origin.x, b: x.y - origin.y,
+                                 c: y.x - origin.x, d: y.y - origin.y, tx: origin.x, ty: origin.y)
+    }
+
     func configureAssist(mode: PreviewAssist.Mode, compensation: Double) {
         let settings = mode == .off ? nil : PreviewAssist(mode: mode, compensation: compensation)
         frameLock.withLock {
@@ -115,13 +156,20 @@ final class CameraManager: NSObject, ObservableObject {
         assistDisplay.frame = nil
     }
 
-    private func displayAssist(_ image: CGImage?, generation: Int, time: TimeInterval) {
+    private func displayAssist(_ image: CGImage?, zones: ZoneMeteringReading?, generation: Int, time: TimeInterval) {
+        // Refresh the crop on the main actor; never block video delivery on layout.
+        let crop = zonesEnabled ? viewToSensor() : nil
         let current = frameLock.withLock {
             assistBusy = false
-            return generation == assistGeneration
+            defer { zoneTransform = crop }
+            return generation == assistGeneration && crop == zoneTransform
         }
-        guard current, isRunning, let image, let layer = registeredPreviewLayer,
-              !layer.bounds.isEmpty, ProcessInfo.processInfo.systemUptime - time < 0.5 else { return }
+        guard current, isRunning, ProcessInfo.processInfo.systemUptime - time < 0.5 else { return }
+        if let zones {
+            zoneReading = zones
+            if zones.isStable && meteringMessage != nil { meteringMessage = nil }
+        }
+        guard let image, let layer = registeredPreviewLayer, !layer.bounds.isEmpty else { return }
 
         // Map the sensor axes through the preview's rotation and aspect-fill crop.
         let origin = layer.layerPointConverted(fromCaptureDevicePoint: .zero)
@@ -237,6 +285,7 @@ final class CameraManager: NSObject, ObservableObject {
 
     /// 停止相机会话
     func stopSession() {
+        zoneReading = nil
         frameLock.withLock { assistGeneration += 1 }
         assistDisplay.frame = nil
         #if DEBUG
@@ -486,8 +535,7 @@ final class CameraManager: NSObject, ObservableObject {
                 let snapshot = await exposureSnapshot()
                 guard generation == measurementGeneration, !Task.isCancelled, isRunning else { return nil }
                 if let snapshot, let raw = convergence.append(snapshot) {
-                    let offset = UserDefaults.standard.double(forKey: "metering.calibration.\(snapshot.cameraID)")
-                    let calibrated = raw + (offset.isFinite && abs(offset) <= 5 ? offset : 0)
+                    let calibrated = raw + Self.calibration(for: snapshot.cameraID)
                     #if DEBUG
                     print("[LightMeter metering] stable EV100=\(calibrated), spread=\(convergence.spread)")
                     #endif
@@ -524,6 +572,11 @@ final class CameraManager: NSObject, ObservableObject {
                     frameTime: lastFrameTime))
             }
         }
+    }
+
+    nonisolated private static func calibration(for cameraID: String) -> Double {
+        let offset = UserDefaults.standard.double(forKey: "metering.calibration.\(cameraID)")
+        return offset.isFinite && abs(offset) <= 5 ? offset : 0
     }
 
     /// Calibration is per capture device, and separate from artistic exposure compensation.
@@ -605,19 +658,35 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         frameLock.lock()
         let isFirstFrame = lastFrameTime == nil
         lastFrameTime = now
-        let settings = !assistBusy && now >= nextAssistTime ? assist : nil
+        let shouldAnalyze = !assistBusy && now >= nextAssistTime && (assist != nil || zonesEnabled)
+        let settings = assist
+        let transform = zoneTransform
         let generation = assistGeneration
-        if settings != nil {
+        if shouldAnalyze {
             assistBusy = true
             nextAssistTime = now + 0.1
         }
         frameLock.unlock()
         // Keep at most one buffer in flight so analysis never queues behind camera frames.
-        if let settings {
+        if shouldAnalyze {
+            // Read exposure from this output's camera at delivery, before hopping queues.
+            let device = transform != nil ? (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device : nil
+            let ev = device.flatMap {
+                ExposureCalculator.ev100(aperture: Double($0.lensAperture),
+                                         duration: CMTimeGetSeconds($0.exposureDuration), iso: Double($0.iso))
+            }
+            let stable = device.map { !$0.isAdjustingExposure && abs($0.exposureTargetOffset) <= 0.2 } ?? false
+            let cameraID = device?.uniqueID
             assistQueue.async(execute: DispatchWorkItem { [weak self] in
-                let image = settings.render(buffer)
-                Task { @MainActor [weak self] in
-                    self?.displayAssist(image, generation: generation, time: now)
+                var reading: ZoneMeteringReading?
+                if let transform, let ev, let cameraID {
+                    reading = ZoneMeteringReading.measure(buffer, viewToSensor: transform,
+                        cameraEV: ev, calibration: Self.calibration(for: cameraID),
+                        cameraID: cameraID, isStable: stable, time: now)
+                }
+                let image = settings?.render(buffer)
+                Task { @MainActor [weak self, reading] in
+                    self?.displayAssist(image, zones: reading, generation: generation, time: now)
                 }
             })
         }

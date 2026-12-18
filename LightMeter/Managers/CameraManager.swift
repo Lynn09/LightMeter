@@ -427,7 +427,7 @@ final class CameraManager: NSObject, ObservableObject {
             // The device may briefly report its previous stable state after changing the ROI.
             try await Task.sleep(nanoseconds: 300_000_000)
             var convergence = ExposureConvergence()
-            for _ in 0..<30 {
+            for _ in 0..<60 {
                 try Task.checkCancellation()
                 guard generation == measurementGeneration else { return nil }
                 let snapshot = await exposureSnapshot()
@@ -441,7 +441,7 @@ final class CameraManager: NSObject, ObservableObject {
                     return CameraMeteringReading(rawEV100: raw, ev100: calibrated,
                         cameraID: snapshot.cameraID, spreadEV: convergence.spread)
                 }
-                try await Task.sleep(nanoseconds: 80_000_000)
+                try await Task.sleep(nanoseconds: 40_000_000)
             }
             guard generation == measurementGeneration else { return nil }
             meteringMessage = "光线尚未稳定或超出相机测光范围，请对准主体后重试。"
@@ -467,7 +467,8 @@ final class CameraManager: NSObject, ObservableObject {
                 continuation.resume(returning: CameraExposureSnapshot(aperture: Double(device.lensAperture),
                     duration: CMTimeGetSeconds(device.exposureDuration), iso: Double(device.iso),
                     targetOffset: Double(device.exposureTargetOffset), targetBias: Double(device.exposureTargetBias),
-                    isAdjusting: device.isAdjustingExposure, hasFreshFrame: fresh, cameraID: device.uniqueID))
+                    isAdjusting: device.isAdjustingExposure, hasFreshFrame: fresh, cameraID: device.uniqueID,
+                    frameTime: lastFrameTime))
             }
         }
     }

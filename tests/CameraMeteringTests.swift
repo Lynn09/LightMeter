@@ -17,6 +17,10 @@ enum CameraMeteringTests {
         check(abs(sameLight - ev) < 1e-9, "Changing camera AE ISO/time must not change scene EV100")
         check(ExposureCalculator.ev100(aperture: 0, duration: 0, iso: 0) == nil, "Uninitialized metadata is not a measurement")
         check(ExposureCalculator.ev100(aperture: .nan, duration: 1, iso: 100) == nil, "Nonfinite metadata is unavailable")
+        var repeated = ExposureConvergence()
+        var frame = snapshot()
+        frame.frameTime = 1
+        for _ in 0..<5 { check(repeated.append(frame) == nil, "One frame cannot count as multiple settled readings") }
         var convergence = ExposureConvergence()
         for _ in 0..<3 { check(convergence.append(snapshot()) == nil, "Require several settled samples") }
         check(abs((convergence.append(snapshot()) ?? 0) - ev) < 1e-9, "Settled metadata produces a stable EV100")

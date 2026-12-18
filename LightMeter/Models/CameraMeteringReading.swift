@@ -9,6 +9,7 @@ struct CameraExposureSnapshot: Sendable {
     let isAdjusting: Bool
     let hasFreshFrame: Bool
     let cameraID: String
+    var frameTime: TimeInterval? = nil
 }
 
 struct CameraMeteringReading: Sendable {
@@ -19,6 +20,7 @@ struct CameraMeteringReading: Sendable {
 }
 
 struct ExposureConvergence {
+    private var previousFrame: TimeInterval?
     private var values: [Double] = []
     private var cameraID: String?
     var spread: Double { (values.max() ?? 0) - (values.min() ?? 0) }
@@ -29,7 +31,11 @@ struct ExposureConvergence {
               snapshot.targetBias.isFinite, abs(snapshot.targetBias) <= 0.02,
               let ev = ExposureCalculator.ev100(aperture: snapshot.aperture, duration: snapshot.duration, iso: snapshot.iso)
         else { values.removeAll(); return nil }
-        if cameraID != snapshot.cameraID { values.removeAll(); cameraID = snapshot.cameraID }
+        if cameraID != snapshot.cameraID { values.removeAll(); cameraID = snapshot.cameraID; previousFrame = nil }
+        if let frame = snapshot.frameTime {
+            guard frame != previousFrame else { return nil }
+            previousFrame = frame
+        }
         values.append(ev)
         if values.count > 4 { values.removeFirst() }
         guard values.count == 4, spread <= 0.1 else { return nil }

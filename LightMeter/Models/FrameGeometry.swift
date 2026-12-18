@@ -24,3 +24,32 @@ enum FilmGate: String, CaseIterable, Sendable {
         return portrait ? (y, x) : (x, y)
     }
 }
+
+struct FinderLens: Sendable, Identifiable, Equatable {
+    let id: String
+    let name: String
+    let width: Int
+    let height: Int
+    let horizontalFOV: Double
+    let maxZoom: Double
+
+    // Aspect fill already crops one axis. Only the smaller remaining ratio is zoom.
+    func zoom(gate: FilmGate, mm: Int) -> Double {
+        let span = 2 * Double(mm) * tan(horizontalFOV * .pi / 360)
+        return min(span / gate.dimensions.width,
+                   span * Double(height) / Double(width) / gate.dimensions.height)
+    }
+
+    static func choose(_ lenses: [Self], gate: FilmGate, mm: Int, preferred: String) -> Self? {
+        let valid = lenses.filter { $0.width > 0 && $0.height > 0 && $0.horizontalFOV > 0 && $0.horizontalFOV < 180 }
+        if let manual = valid.first(where: { $0.id == preferred }) { return manual }
+        func score(_ lens: Self) -> Double {
+            let z = lens.zoom(gate: gate, mm: mm)
+            if z < 1 { return z - 1 }
+            if z > lens.maxZoom { return lens.maxZoom / z - 1 }
+            return min(Double(lens.width) / gate.dimensions.width,
+                       Double(lens.height) / gate.dimensions.height) / z
+        }
+        return valid.max { score($0) < score($1) }
+    }
+}

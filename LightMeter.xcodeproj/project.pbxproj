@@ -14,6 +14,7 @@
 		396F1D7DEA9946913931E54D /* PointEditMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB8D6E7E7EB93790A14FE8B0 /* PointEditMenuView.swift */; };
 		433266275734B8545D853562 /* CameraPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A159C394AA47B93E3EA360 /* CameraPreviewView.swift */; };
 		64631C282BDBDD187B04C57F /* MainMeteringView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D13E0B369CC2FD3A8F8E43C3 /* MainMeteringView.swift */; };
+		27BF00000000000000000007 /* LongExposureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000007 /* LongExposureView.swift */; };
 		6912CD66DD75B05936D9D755 /* TopToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2590533435D44A142C4D10 /* TopToolbar.swift */; };
 		6B697BA7CABA9BBD44771C56 /* MeteringPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44659025A2122CFFF06FC7C /* MeteringPoint.swift */; };
 		C8F505A44B5D303E05ADB9C4 /* ExposureCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */; };
@@ -42,6 +43,7 @@
 		AA2590533435D44A142C4D10 /* TopToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopToolbar.swift; sourceTree = "<group>"; };
 		B03871FEC36F6A79637C221E /* FilmPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmPreset.swift; sourceTree = "<group>"; };
 		D13E0B369CC2FD3A8F8E43C3 /* MainMeteringView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMeteringView.swift; sourceTree = "<group>"; };
+		27AF00000000000000000007 /* LongExposureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LongExposureView.swift; sourceTree = "<group>"; };
 		D262005F35717DBBD35502E3 /* MeteringPointView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeteringPointView.swift; sourceTree = "<group>"; };
 		D44659025A2122CFFF06FC7C /* MeteringPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeteringPoint.swift; sourceTree = "<group>"; };
 		DB8D6E7E7EB93790A14FE8B0 /* PointEditMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointEditMenuView.swift; sourceTree = "<group>"; };
@@ -66,6 +68,7 @@
 				FB7F154D4A143F8CB91C3796 /* ExposureInfoView.swift */,
 				160944A873C68C8AB79474C6 /* FilmSelectorView.swift */,
 				D13E0B369CC2FD3A8F8E43C3 /* MainMeteringView.swift */,
+				27AF00000000000000000007 /* LongExposureView.swift */,
 				D262005F35717DBBD35502E3 /* MeteringPointView.swift */,
 				DB8D6E7E7EB93790A14FE8B0 /* PointEditMenuView.swift */,
 				AA2590533435D44A142C4D10 /* TopToolbar.swift */,
@@ -211,6 +214,7 @@
 				CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */,
 				E2825F6D9C8BAFD56F68BEDD /* LightMeterApp.swift in Sources */,
 				64631C282BDBDD187B04C57F /* MainMeteringView.swift in Sources */,
+				27BF00000000000000000007 /* LongExposureView.swift in Sources */,
 				6B697BA7CABA9BBD44771C56 /* MeteringPoint.swift in Sources */,
 				247C63D3BA05AA0E0E9706E0 /* MeteringPointView.swift in Sources */,
 				F318E4B2DA60168EDDD1D525 /* MeteringViewModel.swift in Sources */,

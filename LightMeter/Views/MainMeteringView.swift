@@ -22,6 +22,7 @@ struct MainMeteringView: View {
     private enum Control { case film, aperture, shutter }
     @State private var expandedControl: Control?
 
+    @State private var showBulb = false
     @State private var showSettings = false
     @AppStorage("lens.mm") private var focalLength = 50
     @AppStorage("lens.circle") private var circle = 0.03
@@ -90,6 +91,11 @@ struct MainMeteringView: View {
                         }
                         .accessibilityLabel("胶卷与器材")
                         if !viewModel.meteringPoints.isEmpty {
+                            Button { showBulb = true } label: {
+                                Image(systemName: "timer").frame(width: 44, height: 44)
+                            }
+                            .disabled(cameraManager.isMetering)
+                            .accessibilityLabel("ND 与长曝光")
                             Button {
                                 clearScene()
                             } label: {
@@ -153,6 +159,17 @@ struct MainMeteringView: View {
         }
         .background(Color.black.ignoresSafeArea())
         .onChange(of: viewModel.roll) { _ in clearScene() }
+        .sheet(isPresented: $showBulb) {
+            let point = viewModel.selectedPoint?.exposureParams
+            LongExposureView(film: viewModel.selectedFilm,
+                             aperture: point?.aperture ?? viewModel.currentExposure.aperture,
+                             base: point?.shutterSpeed ?? viewModel.currentExposure.shutterSpeed) { exposure in
+                viewModel.recordFrame(distance: cameraManager.rangefinder.isLocked ? cameraManager.rangefinder.meters : nil,
+                                      focalLength: focalLength, bulb: exposure)
+                clearScene()
+                showBulb = false
+            }
+        }
         .sheet(isPresented: $showSettings) { settings }
         .onReceive(distanceClock) { _ in cameraManager.expireDistance() }
         .onChange(of: scenePhase) { phase in
@@ -313,6 +330,9 @@ struct MainMeteringView: View {
                                 Text("第 \(shot.roll) 卷 · #\(shot.number)  \(shot.film)").font(.headline)
                                 Text("\(ExposureCalculator.formatAperture(shot.aperture))   \(ExposureCalculator.formatShutterSpeed(shot.shutter))   EI \(shot.ei)   \(shot.focalLength) mm")
                                 Text(String(format: "EV100 %.1f   %+.1f EV", shot.ev, shot.adjustment))
+                                if let nd = shot.ndStops {
+                                    Text(String(format: "ND %d 档 · 胶片补偿 +%.2f EV · %.2f 秒", nd, shot.filmCorrection ?? 0, shot.shutter))
+                                }
                                 if let distance = shot.distance { Text(String(format: "对焦 %.2f m", distance)) }
                                 Text(shot.date.formatted()).foregroundStyle(.secondary)
                             }.font(.footnote.monospacedDigit())

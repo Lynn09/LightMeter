@@ -23,6 +23,8 @@ struct FrameRecord: Codable, Identifiable {
     let ev: Double
     let adjustment: Double
     let distance: Double?
+    var ndStops: Int?
+    var filmCorrection: Double?
 }
 
 @MainActor
@@ -32,15 +34,15 @@ class MeteringViewModel: ObservableObject {
     @Published private(set) var roll = 1
     var frameCount: Int { records.last(where: { $0.roll == roll })?.number ?? 0 }
 
-    func recordFrame(distance: Double?, focalLength: Int) {
+    func recordFrame(distance: Double?, focalLength: Int, bulb: LongExposure? = nil) {
         guard currentExposure.ev.isFinite else { return }
         let point = selectedPoint?.exposureParams
         let record = FrameRecord(id: UUID(), date: Date(), roll: roll, number: frameCount + 1,
                                  film: selectedFilm.name, ei: effectiveISO, focalLength: focalLength,
                                  aperture: point?.aperture ?? currentExposure.aperture,
-                                 shutter: point?.shutterSpeed ?? currentExposure.shutterSpeed,
+                                 shutter: bulb?.seconds ?? point?.shutterSpeed ?? currentExposure.shutterSpeed,
                                  ev: point?.ev ?? currentExposure.ev, adjustment: currentExposure.adjustment,
-                                 distance: distance)
+                                 distance: distance, ndStops: bulb?.ndStops, filmCorrection: bulb?.extraStops)
         records.append(record)
         if let data = try? JSONEncoder().encode(records) { defaults?.set(data, forKey: "meter.records") }
     }

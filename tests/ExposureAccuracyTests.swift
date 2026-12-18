@@ -40,6 +40,14 @@ enum ExposureAccuracyTests {
         near(ExposureCalculator.previewOverlayOpacity(stops: -1), 0.5, 1e-8, "One stop darker halves the displayed signal")
         near(ExposureCalculator.previewOverlayOpacity(stops: 1), 0.5, 1e-8, "Positive preview has a bounded highlight overlay")
         near(ExposureCalculator.previewOverlayOpacity(stops: .nan), 0, 1e-8, "Invalid compensation is neutral")
+        let bulb = LongExposure(base: 0.25, ndStops: 10, extraStops: 0.5)!
+        near(bulb.filtered, 256, 1e-8, "Ten stops of ND")
+        near(bulb.seconds, 256 * sqrt(2), 1e-8, "Manual film correction applies once")
+        guard LongExposure(base: .nan, ndStops: 0, extraStops: 0) == nil,
+              LongExposure(base: 0, ndStops: 10, extraStops: 1) == nil,
+              LongExposure(base: 1, ndStops: 0, extraStops: 0)?.seconds == 1 else {
+            fatalError("Long exposure needs a valid reading")
+        }
         print("ExposureAccuracyTests passed")
     }
 }

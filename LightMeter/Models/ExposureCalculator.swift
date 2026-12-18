@@ -135,3 +135,21 @@ struct ExposureCalculator {
         return (formatShutterSpeed(nearest).replacingOccurrences(of: "s", with: ""), nearest)
     }
 }
+
+struct LongExposure {
+    let base: Double
+    let ndStops: Int
+    let extraStops: Double
+    let filtered: Double
+    let seconds: Double
+
+    init?(base: Double, ndStops: Int, extraStops: Double) {
+        guard base.isFinite, base > 0, (0...20).contains(ndStops), (0...6).contains(extraStops) else { return nil }
+        self.base = base
+        self.ndStops = ndStops
+        self.extraStops = extraStops
+        filtered = base * pow(2, Double(ndStops))
+        seconds = filtered * pow(2, extraStops)
+        guard seconds.isFinite else { return nil }
+    }
+}

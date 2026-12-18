@@ -90,6 +90,11 @@ enum MeteringPipelineTests {
         check(restored.selectedFilm == .portra400 && restored.mode == .metering && restored.effectiveISO == 200, "Restore film and method")
         check(restored.lockedShutter == 1.0 / 125 && restored.meteringPoints.isEmpty, "Restore settings without stale readings")
         check(restored.records.first?.distance == 2.7 && restored.records.first?.ei == 200, "Save frame details locally")
+        let bulb = LongExposure(base: 0.25, ndStops: 10, extraStops: 1)!
+        camera.recordFrame(distance: nil, focalLength: 50, bulb: bulb)
+        let history = MeteringViewModel(defaults: defaults).records
+        check(history.count == 2 && history[0].ndStops == nil && history[1].shutter == 512 && history[1].ndStops == 10,
+              "Normal and long exposures coexist across launches")
         restored.newFrame()
         check(restored.records.count == 1 && restored.meteringPoints.isEmpty, "Reset only the live readings")
         restored.lockAperture(4)

@@ -15,7 +15,7 @@ nav a.on{background:var(--body);color:var(--text)}
 .ev{font:12px var(--mono);padding:4px 7px;border-radius:var(--radius);background:#121612ad}.hot{background:repeating-linear-gradient(-55deg,#30291e 0 4px,#745632 4px 7px);color:#ffe7b5}.cold{color:var(--shadow)}.overlay{position:absolute;bottom:0;left:0;right:0;padding:14px 15px 8px;background:linear-gradient(transparent,#10151488);font:11px var(--mono)}.overlay button{min-width:44px;font:13px -apple-system,sans-serif}.active{color:var(--focus)}.tools{padding:0 18px;height:46px;color:var(--sub);font-size:12px}.tools button{min-width:45px}.scale{height:62px;margin:0 22px;position:relative;touch-action:none;cursor:ew-resize}.ticks{height:21px;background:repeating-linear-gradient(to right,#7e847c 0 1px,transparent 1px calc(100% / 30)) bottom/100% 6px no-repeat,repeating-linear-gradient(to right,#bdc1b7 0 1px,transparent 1px 10%) bottom/100% 13px no-repeat;border-right:1px solid #aaa}.scale i{display:block;position:absolute;top:3px;height:22px;width:2px;background:var(--focus);transition:left var(--ease)}.scale .row{margin:7px -5px;font:10px var(--mono);color:var(--sub)}.values{margin:0 16px;border-top:1px solid var(--hair);height:84px}.values button{width:50%;font:400 31px var(--sans);font-variant-numeric:tabular-nums}.values button+button{border-left:1px solid var(--hair)}.values small{display:block;font:11px -apple-system,sans-serif;color:var(--sub);margin-bottom:5px}.actions{height:74px;padding:0 22px}.actions button{min-width:56px;font-size:12px}.shutter{width:54px;height:54px;border-radius:50%;background:var(--text);border:4px solid var(--body);outline:1px solid var(--text);color:var(--body);font-size:20px!important}.shutter.lock{background:var(--focus);outline-color:var(--focus)}.shutter:hover{color:#000}.home{height:4px;width:100px;margin:12px auto 0;background:#cccfc6;border-radius:4px}.dial{height:62px;display:flex;align-items:center;justify-content:center;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 30% 70%,transparent)}.dial button{flex:0 0 20%;font:15px var(--mono);color:var(--sub)}.dial .active{color:var(--focus);font-size:21px}footer{margin-top:32px;gap:12px;color:#535951;flex-wrap:wrap}footer span{display:flex;align-items:center;gap:7px}footer i{width:14px;height:14px;border:1px solid #0001;border-radius:50%}aside{font-size:12px;color:#656b63;text-align:center;margin-top:24px}
 @media(max-width:980px){.board{grid-template-columns:minmax(0,390px);justify-content:center}main{padding:24px 16px}header p{display:none}footer{justify-content:center}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .phone button,.phone span,.phone small{font-variant-numeric:tabular-nums}</style>
-<link rel="stylesheet" href="finder.css"><script src="finder.js"></script><main><header><h1>LightMeter<span>静观</span></h1><nav><a href="#finder">取景预览</a><a href="#flow">拍摄流程</a><a href="#zones">分区对比</a></nav></header><div class="board"></div><footer></footer><aside>右下角循环切换点测光、9、16、25 区 · 按中央键锁定或释放 · 点击光圈值展开拨盘 · 轻点分区尺调整曝光</aside></main>
+<link rel="stylesheet" href="finder.css"><script src="finder.js"></script><link rel="stylesheet" href="studio.css"><script src="studio.js"></script><main><header><h1>LightMeter<span>静观</span></h1><nav><a href="#studio">选镜与对照</a><a href="#finder">取景预览</a><a href="#flow">拍摄流程</a><a href="#zones">分区对比</a></nav></header><div class="board"></div><footer></footer><aside>右下角循环切换点测光、9、16、25 区 · 按中央键锁定或释放 · 点击光圈值展开拨盘 · 轻点分区尺调整曝光</aside></main>
 <script>
 function paint(c,study=false){
 let g=c.getContext('2d'),seed=347,r=()=>((seed=seed*16807%2147483647)/2147483647),grad=g.createLinearGradient(0,0,0,856)
@@ -40,11 +40,13 @@ const samples = {
 }
 const originalHelp=document.querySelector('aside').textContent
 function renderBoard(){
-const finder=!['#flow','#zones'].includes(location.hash)
+const studio=!['#finder','#flow','#zones'].includes(location.hash)
+const finder=location.hash==='#finder'
 document.querySelector('aside').textContent=finder?'拖动画面构图 · 点击画幅或焦距切换 · 以常见片窗尺寸模拟视角，等效焦距按对角线计算':originalHelp
 const compare=location.hash!=='#flow'
 document.querySelector('.board').replaceChildren()
-document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash===(finder?'#finder':compare?'#zones':'#flow')))
+document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash===(studio?'#studio':finder?'#finder':compare?'#zones':'#flow')))
+if(studio)return renderStudio(src)
 if(finder){const landscape=src.cloneNode();paint(landscape,true);return showFinder(landscape,document.querySelector('.board'))}
 ;(compare?['9 区','16 区','25 区']:['取景','锁定','微调']).forEach((name,k)=>{
 let el=document.createElement('section');document.querySelector('.board').append(el)

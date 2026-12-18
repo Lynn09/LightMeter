@@ -64,7 +64,7 @@ struct MainMeteringView: View {
                 onPreviewLayerAvailable: { cameraManager.registerPreviewLayer($0) },
                 isMetering: isMeteringMode && cameraManager.isMetering,
                 meteringMessage: isMeteringMode ? cameraManager.meteringMessage : nil,
-                previewCompensation: !isMeteringMode ? 0 : viewModel.isManualExposure ? viewModel.manualExposureOffset - viewModel.shutterSpeedOffset - viewModel.dragShutterOffset : -viewModel.shutterSpeedOffset - viewModel.dragShutterOffset
+                previewCompensation: viewModel.previewCompensation
             )
             .frame(maxHeight: .infinity)
             .overlay(alignment: .top) {
@@ -123,7 +123,6 @@ struct MainMeteringView: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
-        .preferredColorScheme(.dark)
         .onReceive(distanceClock) { _ in cameraManager.expireDistance() }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
@@ -137,7 +136,7 @@ struct MainMeteringView: View {
         }
     }
 
-    private var isMeteringMode: Bool { viewModel.mode != .rangefinder }
+    private var isMeteringMode: Bool { !viewModel.showRangefinder }
 
     private func methodButton(_ method: ViewfinderMode, label: String, symbol: String) -> some View {
         let selected = viewModel.mode == method
@@ -226,13 +225,9 @@ struct MainMeteringView: View {
 
     // MARK: - Actions
 
-    /// 处理预览区域点击 - 使用真实相机测光
     /// Wait for camera AE at the transformed point before recording EV100.
     private func measure(at location: CGPoint) {
-        guard viewModel.canAddMeteringPoint else {
-            // 可以在这里添加提示：已达到最大测光点数量
-            return
-        }
+        guard viewModel.canAddMeteringPoint else { return }
 
         Task {
             guard let reading = await cameraManager.meter(at: location) else { return }

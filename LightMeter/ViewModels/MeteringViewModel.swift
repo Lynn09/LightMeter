@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import Combine
 
 enum ViewfinderMode { case spot, metering, rangefinder }
@@ -32,7 +31,6 @@ class MeteringViewModel: ObservableObject {
     @Published var currentExposure = ExposureResult.default
     @Published var manualExposureOffset = 0.0
     @Published var isManualExposure = false
-    @Published var dragOffset = 0.0
     @Published var lockedAperture: Double?
     @Published var shutterSpeedOffset = 0.0
     @Published var dragShutterOffset = 0.0
@@ -43,9 +41,13 @@ class MeteringViewModel: ObservableObject {
     var canAddMeteringPoint: Bool { mode == .spot || (mode == .metering && meteringPoints.count < maxMeteringPoints) }
     var selectedPoint: MeteringPoint? { meteringPoints.first { $0.id == selectedPointId } }
     var isApertureLocked: Bool { lockedAperture != nil }
-    var effectiveExposureAdjustment: Double { currentExposure.adjustment }
     var effectiveShutterSpeed: Double { baseShutterSpeed / pow(2, shutterSpeedOffset + dragShutterOffset) }
-    func displayZone(for point: MeteringPoint) -> Double { point.zonePosition ?? Double(point.zone) }
+
+    var previewCompensation: Double {
+        guard !showRangefinder else { return 0 }
+        let manualOffset = isManualExposure ? manualExposureOffset : 0
+        return manualOffset - shutterSpeedOffset - dragShutterOffset
+    }
 
     func setManualExposureOffset(_ offset: Double) {
         guard offset.isFinite else { return }
@@ -53,10 +55,9 @@ class MeteringViewModel: ObservableObject {
         isManualExposure = true
         updateExposureParameters()
     }
-    func updateDragOffset(_ offset: Double) { dragOffset = offset }
-    func endDragWithOffset(_ offset: Double) { setManualExposureOffset(manualExposureOffset + offset); dragOffset = 0 }
     func resetToAutoExposure() {
-        isManualExposure = false; manualExposureOffset = 0; dragOffset = 0
+        isManualExposure = false
+        manualExposureOffset = 0
         updateExposureParameters()
     }
     func lockAperture(_ aperture: Double) {
@@ -79,13 +80,19 @@ class MeteringViewModel: ObservableObject {
         isManualShutterAdjusted = true
         updateExposureParameters()
     }
+    private func clearShutterAdjustment() {
+        shutterSpeedOffset = 0
+        dragShutterOffset = 0
+        isManualShutterAdjusted = false
+    }
+
     func resetShutterOffset() {
-        shutterSpeedOffset = 0; dragShutterOffset = 0; isManualShutterAdjusted = false
+        clearShutterAdjustment()
         updateExposureParameters()
     }
     func selectFilm(_ film: FilmPreset) {
         selectedFilm = film
-        shutterSpeedOffset = 0; dragShutterOffset = 0; isManualShutterAdjusted = false
+        clearShutterAdjustment()
         resetToAutoExposure()
     }
     func addMeteringPoint(x: Double, y: Double, ev100: Double, rawEV100: Double? = nil, cameraID: String? = nil) {
@@ -186,21 +193,5 @@ struct ExposureResult: Equatable {
 
     var formattedShutterSpeed: String {
         ExposureCalculator.formatShutterSpeed(shutterSpeed)
-    }
-
-    var formattedISO: String {
-        ExposureCalculator.formatISO(iso)
-    }
-
-    var formattedEV: String {
-        ExposureCalculator.formatEV(ev)
-    }
-
-    var formattedAdjustment: String {
-        if adjustment > 0 {
-            return String(format: "+%.1f", adjustment)
-        } else {
-            return String(format: "%.1f", adjustment)
-        }
     }
 }

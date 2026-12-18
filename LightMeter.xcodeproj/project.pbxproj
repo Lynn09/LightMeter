@@ -7,8 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		05D45AC362F00B369D881453 /* TopToolbarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6481CE7D28BEE96594B5F5B4 /* TopToolbarView.swift */; };
-		1006B19DBCD69128FB0FE7DD /* DeviceConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A302588E3CB176611BDEB9 /* DeviceConfiguration.swift */; };
 		247C63D3BA05AA0E0E9706E0 /* MeteringPointView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D262005F35717DBBD35502E3 /* MeteringPointView.swift */; };
 		33CA67A1ACB6BC402D3AF4AA /* FilmPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = B03871FEC36F6A79637C221E /* FilmPreset.swift */; };
 		36162E827E85FD2CA1E151EC /* ZoneScaleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BFEE8A837DC50B195470871 /* ZoneScaleView.swift */; };
@@ -39,12 +37,10 @@
 		4F4BAB4CD2C382B32711F111 /* LightMeterApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightMeterApp.swift; sourceTree = "<group>"; };
 		538367AB8E6535F926279438 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		59A159C394AA47B93E3EA360 /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
-		6481CE7D28BEE96594B5F5B4 /* TopToolbarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopToolbarView.swift; sourceTree = "<group>"; };
 		65B1B9166FE4F4A5ABB1607B /* MeteringViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeteringViewModel.swift; sourceTree = "<group>"; };
 		886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposureCalculator.swift; sourceTree = "<group>"; };
 		AA2590533435D44A142C4D10 /* TopToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopToolbar.swift; sourceTree = "<group>"; };
 		B03871FEC36F6A79637C221E /* FilmPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmPreset.swift; sourceTree = "<group>"; };
-		B3A302588E3CB176611BDEB9 /* DeviceConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceConfiguration.swift; sourceTree = "<group>"; };
 		D13E0B369CC2FD3A8F8E43C3 /* MainMeteringView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMeteringView.swift; sourceTree = "<group>"; };
 		D262005F35717DBBD35502E3 /* MeteringPointView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeteringPointView.swift; sourceTree = "<group>"; };
 		D44659025A2122CFFF06FC7C /* MeteringPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeteringPoint.swift; sourceTree = "<group>"; };
@@ -73,7 +69,6 @@
 				D262005F35717DBBD35502E3 /* MeteringPointView.swift */,
 				DB8D6E7E7EB93790A14FE8B0 /* PointEditMenuView.swift */,
 				AA2590533435D44A142C4D10 /* TopToolbar.swift */,
-				6481CE7D28BEE96594B5F5B4 /* TopToolbarView.swift */,
 				3BFEE8A837DC50B195470871 /* ZoneScaleView.swift */,
 			);
 			path = Views;
@@ -112,14 +107,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		9F96BDD64C26B3B1F6623894 /* Utilities */ = {
-			isa = PBXGroup;
-			children = (
-				B3A302588E3CB176611BDEB9 /* DeviceConfiguration.swift */,
-			);
-			path = Utilities;
-			sourceTree = "<group>";
-		};
 		A01057C35C248096046CD8A8 /* LightMeter */ = {
 			isa = PBXGroup;
 			children = (
@@ -128,7 +115,6 @@
 				4F4BAB4CD2C382B32711F111 /* LightMeterApp.swift */,
 				1B65D6C48C8825659A6F6CC1 /* Managers */,
 				B10D1E67129FF2B975463907 /* Models */,
-				9F96BDD64C26B3B1F6623894 /* Utilities */,
 				839F90775F15B1D91F87C409 /* ViewModels */,
 				1086452F2D87EC2CEDF24F44 /* Views */,
 			);
@@ -219,7 +205,6 @@
 				E7A906B3CC83B7300254ADDF /* ApertureSelectorView.swift in Sources */,
 				362D9786429D4CA90BE09006 /* CameraManager.swift in Sources */,
 				433266275734B8545D853562 /* CameraPreviewView.swift in Sources */,
-				1006B19DBCD69128FB0FE7DD /* DeviceConfiguration.swift in Sources */,
 				C8F505A44B5D303E05ADB9C4 /* ExposureCalculator.swift in Sources */,
 				F9C612DF6166805EFB782EF1 /* ExposureInfoView.swift in Sources */,
 				33CA67A1ACB6BC402D3AF4AA /* FilmPreset.swift in Sources */,
@@ -231,7 +216,6 @@
 				F318E4B2DA60168EDDD1D525 /* MeteringViewModel.swift in Sources */,
 				396F1D7DEA9946913931E54D /* PointEditMenuView.swift in Sources */,
 				6912CD66DD75B05936D9D755 /* TopToolbar.swift in Sources */,
-				05D45AC362F00B369D881453 /* TopToolbarView.swift in Sources */,
 				36162E827E85FD2CA1E151EC /* ZoneScaleView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -1,6 +1,5 @@
 import AVFoundation
 import Combine
-import CoreImage
 
 // MARK: - Camera Manager
 
@@ -87,20 +86,16 @@ final class CameraManager: NSObject, ObservableObject {
     /// 视频输出队列（用于处理帧数据）
     nonisolated private let videoOutputQueue = DispatchQueue(label: "com.lightmeter.video.output", qos: .userInitiated)
 
-    /// 当前最新帧缓存
-    // Both video callbacks and main-actor metering access this only under frameLock.
-    nonisolated(unsafe) private var currentFrame: CVImageBuffer?
-    nonisolated(unsafe) private var currentFrameCapturedAt: TimeInterval = 0
+    // The video and session queues share only the last valid frame's arrival time.
+    nonisolated private let frameLock = NSLock()
+    nonisolated(unsafe) private var lastFrameTime: TimeInterval?
+
     @Published private(set) var isMetering = false
     @Published private(set) var meteringMessage: String?
     private var measurementGeneration = 0
     private weak var registeredPreviewLayer: AVCaptureVideoPreviewLayer?
 
     func registerPreviewLayer(_ layer: AVCaptureVideoPreviewLayer) { registeredPreviewLayer = layer }
-
-
-    /// 帧访问锁
-    nonisolated private let frameLock = NSLock()
 
     // MARK: - Initialization
 
@@ -178,7 +173,7 @@ final class CameraManager: NSObject, ObservableObject {
             guard let self = self else { return }
             if !self.session.isRunning {
                 self.frameLock.lock()
-                self.currentFrame = nil
+                self.lastFrameTime = nil
                 self.frameLock.unlock()
                 let token = self.startupRecovery.begin()
                 #if DEBUG
@@ -218,13 +213,6 @@ final class CameraManager: NSObject, ObservableObject {
                 }
             }
         }
-    }
-
-    /// 获取预览层
-    func makePreviewLayer() -> AVCaptureVideoPreviewLayer {
-        let previewLayer = AVCaptureVideoPreviewLayer(session: session)
-        previewLayer.videoGravity = .resizeAspectFill
-        return previewLayer
     }
 
     // MARK: - Private Methods
@@ -290,7 +278,7 @@ final class CameraManager: NSObject, ObservableObject {
         sessionQueue.asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let self else { return }
             self.frameLock.lock()
-            let receivedFrame = self.currentFrame != nil
+            let receivedFrame = self.lastFrameTime != nil
             self.frameLock.unlock()
             let action = self.startupRecovery.timeout(
                 token: token, receivedFrame: receivedFrame,
@@ -308,7 +296,7 @@ final class CameraManager: NSObject, ObservableObject {
                 self.depthDataOutput = nil
                 self.depthReceiver = nil
                 self.frameLock.lock()
-                self.currentFrame = nil
+                self.lastFrameTime = nil
                 self.frameLock.unlock()
                 do {
                     try self.addVideoInput(allowLiDAR: false)
@@ -473,8 +461,9 @@ final class CameraManager: NSObject, ObservableObject {
                     return
                 }
                 self.frameLock.lock()
-                let fresh = self.currentFrame != nil && ProcessInfo.processInfo.systemUptime - self.currentFrameCapturedAt < 0.3
+                let lastFrameTime = self.lastFrameTime
                 self.frameLock.unlock()
+                let fresh = lastFrameTime.map { ProcessInfo.processInfo.systemUptime - $0 < 0.3 } ?? false
                 continuation.resume(returning: CameraExposureSnapshot(aperture: Double(device.lensAperture),
                     duration: CMTimeGetSeconds(device.exposureDuration), iso: Double(device.iso),
                     targetOffset: Double(device.exposureTargetOffset), targetBias: Double(device.exposureTargetBias),
@@ -557,16 +546,10 @@ final class CameraManager: NSObject, ObservableObject {
 extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
 
     nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        // 从 sample buffer 中提取图像缓冲区
-        guard let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
-            return
-        }
-
-        // 更新当前帧（线程安全）
+        guard CMSampleBufferGetImageBuffer(sampleBuffer) != nil else { return }
         frameLock.lock()
-        let isFirstFrame = currentFrame == nil
-        currentFrame = imageBuffer
-        currentFrameCapturedAt = ProcessInfo.processInfo.systemUptime
+        let isFirstFrame = lastFrameTime == nil
+        lastFrameTime = ProcessInfo.processInfo.systemUptime
         frameLock.unlock()
         if isFirstFrame {
             #if DEBUG

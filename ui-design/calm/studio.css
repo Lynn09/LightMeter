@@ -30,3 +30,16 @@ nav{flex-wrap:wrap}
 .lab .readout .row{gap:6px;flex-wrap:wrap}
 .lab .readout b{font-weight:500}
 @media(max-width:600px){nav a{font-size:12px;padding:7px 8px}.lab .inputs label:after{display:none}}
+.lab #live{cursor:grab;touch-action:none}
+.target{width:36px;height:36px;border:1px solid #fff;box-shadow:0 0 2px #333;position:absolute;pointer-events:none}
+.lab .readings{display:flex;text-align:center;margin:15px 0;color:var(--sub);font-size:12px}
+.readings>*{width:50%}
+.readings>*+*{border-left:1px solid var(--hair)}
+.readings strong,.readings select{display:block;color:var(--text);font:400 32px var(--sans);font-variant-numeric:tabular-nums;margin:5px auto 0;background:none;border:none;text-align:center;appearance:none}
+.readings select{cursor:pointer;color:var(--focus)}
+.transfer{text-align:center;border-top:1px solid var(--hair);padding-top:18px;color:var(--focus)}
+.lab .settings{padding-bottom:10px}
+.lab .settings .inputs{height:60px}
+.lab .settings .rail button{min-height:36px}
+.lab .settings #hint{margin-top:5px}
+.lab #capture:before{content:'';border-radius:50%;width:12px;height:12px;display:inline-block;background:var(--body);margin-right:9px;vertical-align:-1px}

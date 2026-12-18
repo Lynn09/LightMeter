@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>
+/*CSS*/
+body{background:#152420;width:1080px;height:HEIGHTpx;position:relative;overflow:hidden;font-family:-apple-system,"PingFang SC",sans-serif}
+#land{position:absolute;width:1080px;height:1060px;inset:0;mask-image:linear-gradient(black 58%,transparent 94%)}
+.brand,.strap,.board,.caption,.end,.headline{position:absolute}
+.brand{top:56px;left:62px;right:62px;display:flex;align-items:center;justify-content:space-between;color:#162721;font-size:23px;letter-spacing:3px}
+.brand b{font-size:35px;font-weight:600;letter-spacing:-1.6px}
+.brand b:before{content:'';display:inline-block;width:9px;height:26px;margin-right:14px;background:#1a302b}
+.headline{top:151px;left:57px;font-size:84px;letter-spacing:-3px;line-height:1.16;font-weight:550;color:#122821}
+.strap{top:388px;left:63px;font-size:28px;letter-spacing:1px;color:#172d26}
+.board{top:482px;left:50px;width:980px;gap:22px;grid-template-columns:repeat(3,312px)}
+.phone{width:312px;border-radius:33px;box-shadow:0 16px 33px #0e19165c,0 0 0 1px #505951}
+.lab .details{height:216px}
+.lab .inputs label:after{display:none}
+.lab .readings{margin:8px 0}
+.lab .thumbs{justify-content:space-between}
+.lab .bottom{height:63px}
+.lab .top{height:49px}
+.tag,aside{display:none}
+.caption{top:1204px;width:100%;display:flex;padding:0 39px;color:#f5f0e2;font-size:24px;letter-spacing:1px}
+.caption div{width:33.333%;text-align:center}
+.caption span{color:#daba8a;font-size:18px;margin-right:14px}
+.end{left:58px;right:58px;bottom:38px;display:flex;justify-content:space-between;color:#c0cbc1;border-top:1px solid #576961;padding-top:20px;font-size:19px;letter-spacing:1px}
+@media(min-height:1600px){
+#land{height:1460px;top:80px}
+body{background:linear-gradient(#8d9d9c,#152420 64%)}#land{mask-image:linear-gradient(transparent,black 10% 58%,transparent 94%)}.brand{top:185px}.headline{top:309px;font-size:96px}.strap{top:585px}
+.board{top:777px}.caption{top:1490px}.end{bottom:230px}
+}
+</style>
+<canvas id="land" width="1080" height="1060"></canvas>
+<div class="brand"><b>LightMeter</b>胶片测光表　/　设计预览</div>
+<div class="headline">测光的那一刻，<br>也拍下一张。</div>
+<div class="strap">测光时保存模拟照，冲扫后和底片对照。</div>
+<div class="board"></div><aside></aside>
+<div class="caption"><div><span>01</span>模拟取景</div><div><span>02</span>按读数拍胶片</div><div><span>03</span>冲扫后对照</div></div>
+<div class="end"><div>一次测光，可以对应多张底片。</div><div>iOS 概念原型 · 画面与效果为示意</div></div>
+<script>
+/*JS*/
+renderStudio(src)
+let ctx=document.querySelector('#land').getContext('2d')
+ctx.drawImage(src,0,0,800,856,0,0,1080,1060)
+</script></html>

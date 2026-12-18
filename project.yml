@@ -26,7 +26,7 @@ targets:
     info:
       path: LightMeter/Info.plist
       properties:
-        NSCameraUsageDescription: "LightMeter 使用相机测光、预览曝光并在支持的设备上测距。锁定分区时画面暂存在内存中，不写入相册或上传。"
+        NSCameraUsageDescription: "LightMeter 使用相机测光、预览曝光并在支持的设备上测距。开启测光并拍照时，取景照片保存在 App 内，不写入相册或上传。"
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

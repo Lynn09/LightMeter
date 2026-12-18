@@ -22,7 +22,20 @@ struct MainMeteringView: View {
     private enum Control { case film, aperture, shutter }
     @State private var expandedControl: Control?
 
-    @State private var frozen: (frame: ZoneFrame, image: CGImage)?
+    private typealias Still = (frame: ZoneFrame, image: CGImage)
+    @State private var zoneStill: Still?
+    @State private var spotStill: Still?
+    @State private var savedIDs: [ViewfinderMode: UUID] = [:]
+    @StateObject private var history = ReadingHistory()
+    @State private var showHistory = false
+    @AppStorage("meter.savePhoto") private var savePhoto = true
+    private var frozen: Still? {
+        switch viewModel.mode {
+        case .spot: return spotStill
+        case .zones: return zoneStill
+        default: return nil
+        }
+    }
     @State private var assistMode: PreviewAssist.Mode = .off
     @State private var showBulb = false
     @State private var showSettings = false
@@ -100,7 +113,9 @@ struct MainMeteringView: View {
             .overlay(alignment: .top) {
                 if isMeteringMode && expandedControl == .film {
                     FilmSelectorView(selectedFilm: viewModel.selectedFilm) { film in
-                        if film != viewModel.selectedFilm { viewModel.selectFilm(film) }
+                        if film != viewModel.selectedFilm {
+                            viewModel.selectFilm(film)
+                        }
                         expandedControl = nil
                     }
                     .padding(.top, 6)
@@ -127,7 +142,7 @@ struct MainMeteringView: View {
                             Button { showBulb = true } label: {
                                 Image(systemName: "timer").frame(width: 44, height: 44)
                             }
-                            .disabled(cameraManager.isMetering)
+                            .disabled(cameraManager.isMetering || history.saving)
                             .accessibilityLabel("ND 与长曝光")
                             Button {
                                 clearScene()
@@ -191,15 +206,27 @@ struct MainMeteringView: View {
                 }
             }
         }
-        .background(Color.black.ignoresSafeArea())
-        .onChange(of: viewModel.roll) { _ in clearScene() }
+        .background(MeterStyle.body.ignoresSafeArea())
+        .tint(MeterStyle.amber)
+        .task { await history.load() }
+        .sheet(isPresented: $showHistory) {
+            NavigationStack {
+                ReadingHistoryView(history: history)
+                    .toolbar { Button("完成") { showHistory = false } }
+            }
+        }
+        .alert("测光记录", isPresented: Binding(
+            get: { history.errorMessage != nil },
+            set: { if !$0 { history.errorMessage = nil } })) {
+                Button("重试") { history.retry() }
+                Button("取消", role: .cancel) { history.discardFailure() }
+            } message: { Text(history.errorMessage ?? "") }
         .sheet(isPresented: $showBulb) {
             let point = viewModel.selectedPoint?.exposureParams
             LongExposureView(film: viewModel.selectedFilm,
                              aperture: point?.aperture ?? viewModel.currentExposure.aperture,
                              base: point?.shutterSpeed ?? viewModel.currentExposure.shutterSpeed) { exposure in
-                viewModel.recordFrame(distance: cameraManager.rangefinder.isLocked ? cameraManager.rangefinder.meters : nil,
-                                      focalLength: focalLength, bulb: exposure)
+                saveReading(bulb: exposure)
                 clearScene()
                 showBulb = false
             }
@@ -219,7 +246,7 @@ struct MainMeteringView: View {
     }
 
     private var showingFrozen: Bool {
-        viewModel.mode == .zones && frozen != nil && !viewModel.meteringPoints.isEmpty
+        frozen != nil && !viewModel.meteringPoints.isEmpty
     }
 
     private func updateAssist() {
@@ -295,18 +322,23 @@ struct MainMeteringView: View {
     private var meteringControls: some View {
         VStack(spacing: 0) {
             Group {
-                if let warning = viewModel.exposureWarning {
+                if history.saving {
+                    Text("正在保存到本机…")
+                } else if let warning = viewModel.exposureWarning {
                     Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 } else if viewModel.activeMethod == .zones {
                     if !viewModel.meteringPoints.isEmpty {
                         Text("\(viewModel.zoneCount) 区读数已锁定 · 数字为相对中灰的 EV")
                     } else if cameraManager.zoneReading?.isStable == true {
-                        Text("\(viewModel.zoneCount) 区估算 · 点击锁键固定同一帧的读数")
+                        Text("\(viewModel.zoneCount) 区估算 · " + (savePhoto ? "锁定并保存原色照片" : "仅锁定读数与画面"))
                     } else {
                         Text("等待曝光稳定 · 请保持取景")
                     }
                 } else if viewModel.meteringPoints.isEmpty {
-                    Text(viewModel.activeMethod == .spot ? "瞄准中央方框，按下测光键" : "轻点画面添加测光点")
+                    Text(viewModel.activeMethod == .spot
+                         ? (savePhoto ? "中央测光并拍照 · 原色预览" : "仅测光 · 瞄准中央方框") : "轻点画面添加测光点")
+                } else if spotStill != nil && viewModel.mode == .spot {
+                    Text("已定格 · 点击中央键继续取景")
                 } else if let low = viewModel.meteringPoints.map(\.ev).min(),
                           let high = viewModel.meteringPoints.map(\.ev).max(), high > low {
                     Text(String(format: "亮度跨度 %.1f EV", high - low))
@@ -363,18 +395,21 @@ struct MainMeteringView: View {
             ZStack {
                 HStack {
                     Button {
-                        viewModel.recordFrame(distance: cameraManager.rangefinder.isLocked ? cameraManager.rangefinder.meters : nil,
-                                              focalLength: focalLength)
-                        clearScene()
-                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        if viewModel.mode == .metering && !viewModel.meteringPoints.isEmpty {
+                            saveReading()
+                            clearScene()
+                        } else {
+                            showHistory = true
+                        }
                     } label: {
                         VStack(spacing: 2) {
-                            Image(systemName: "film")
-                            Text("记录 · \(viewModel.frameCount)").font(.caption)
+                            Image(systemName: "photo.stack")
+                            Text(viewModel.mode == .metering && !viewModel.meteringPoints.isEmpty
+                                 ? "保存参数" : "测光记录").font(.caption)
                         }
                         .frame(minWidth: 60, minHeight: 44)
                     }
-                    .disabled(viewModel.meteringPoints.isEmpty || cameraManager.isMetering)
+                    .disabled(history.saving || cameraManager.isMetering)
                     Spacer()
                     Button(action: viewModel.resetShutterOffset) {
                         Text(String(format: "%+.1f EV", viewModel.previewCompensation))
@@ -383,13 +418,27 @@ struct MainMeteringView: View {
                     .accessibilityLabel("曝光补偿归零")
                 }
                 if viewModel.activeMethod == .spot {
-                    Button { measure(at: CGPoint(x: 0.5, y: 0.5)) } label: {
-                        Circle().fill(cameraManager.isMetering ? Color.yellow : .white)
+                    Button {
+                        if spotStill != nil {
+                            spotStill = nil
+                            savedIDs[.spot] = nil
+                            viewModel.meteringPoints.removeAll()
+                            viewModel.resetToAutoExposure()
+                        } else {
+                            measure(at: CGPoint(x: 0.5, y: 0.5))
+                        }
+                    } label: {
+                        Circle().fill(cameraManager.isMetering || spotStill != nil ? MeterStyle.amber : MeterStyle.paper)
                             .padding(5).overlay(Circle().strokeBorder(.white, lineWidth: 2))
                             .frame(width: 60, height: 60)
                     }
-                    .accessibilityLabel("中央测光")
-                    .disabled(!cameraManager.isRunning || cameraManager.isMetering)
+                    .overlay {
+                        if spotStill != nil {
+                            Image(systemName: "play.fill").foregroundStyle(.black).allowsHitTesting(false)
+                        }
+                    }
+                    .accessibilityLabel(spotStill != nil ? "继续取景" : savePhoto ? "测光并拍照" : "中央测光")
+                    .disabled((!cameraManager.isRunning && spotStill == nil) || cameraManager.isMetering || history.saving)
                 } else if viewModel.activeMethod == .zones {
                     zoneActions
                 } else {
@@ -421,10 +470,13 @@ struct MainMeteringView: View {
                 if needsZoneReading {
                     guard let capture = cameraManager.captureZones() else { return }
                     viewModel.lockZones(capture.frame.reading)
-                    frozen = capture
+                    guard !viewModel.meteringPoints.isEmpty else { return }
+                    zoneStill = capture
+                    if savePhoto { saveReading(still: capture) }
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 } else {
-                    frozen = nil
+                    zoneStill = nil
+                    savedIDs[.zones] = nil
                     viewModel.unlockZones()
                 }
             } label: {
@@ -434,7 +486,7 @@ struct MainMeteringView: View {
                     .background(.white.opacity(0.12), in: Circle())
             }
             .accessibilityLabel(needsZoneReading ? "锁定分区读数" : "恢复实时分区测光")
-            .disabled(needsZoneReading && cameraManager.zoneReading?.isStable != true)
+            .disabled(history.saving || (needsZoneReading && cameraManager.zoneReading?.isStable != true))
             Button {
                 let strategies = ExposureStrategy.allCases
                 let next = (strategies.firstIndex(of: viewModel.strategy) ?? 0) + 1
@@ -450,7 +502,9 @@ struct MainMeteringView: View {
     }
 
     private func clearScene() {
-        frozen = nil
+        spotStill = nil
+        zoneStill = nil
+        savedIDs.removeAll()
         cameraManager.cancelMetering()
         if cameraManager.rangefinder.isLocked { cameraManager.toggleDistanceLock() }
         expandedControl = nil
@@ -460,28 +514,13 @@ struct MainMeteringView: View {
     private var settings: some View {
         NavigationStack {
             Form {
-                Section("第 \(viewModel.roll) 卷 · 已记录 \(viewModel.frameCount) 张") {
-                    NavigationLink("拍摄记录") {
-                        List(viewModel.records.reversed()) { shot in
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("第 \(shot.roll) 卷 · #\(shot.number)  \(shot.film)").font(.headline)
-                                Text("\(ExposureCalculator.formatAperture(shot.aperture))   \(ExposureCalculator.formatShutterSpeed(shot.shutter))   EI \(shot.ei)   \(shot.focalLength) mm")
-                                Text(String(format: "EV100 %.1f   %+.1f EV", shot.ev, shot.adjustment))
-                                if let nd = shot.ndStops {
-                                    Text(String(format: "ND %d 档 · 胶片补偿 +%.2f EV · %.2f 秒", nd, shot.filmCorrection ?? 0, shot.shutter))
-                                }
-                                if let distance = shot.distance { Text(String(format: "对焦 %.2f m", distance)) }
-                                Text(shot.date.formatted()).foregroundStyle(.secondary)
-                            }.font(.footnote.monospacedDigit())
-                        }
-                        .navigationTitle("拍摄记录")
-                    }
-                    .disabled(viewModel.records.isEmpty)
-                    Button("开始同款新胶卷") {
-                        viewModel.startRoll()
-                        clearScene()
-                    }.disabled(viewModel.frameCount == 0)
-
+                Section {
+                    NavigationLink("测光记录") { ReadingHistoryView(history: history) }
+                    Toggle("测光并拍照", isOn: $savePhoto)
+                } footer: {
+                    Text("单点测光或分区锁定时，自动保存原色取景图和参数到本机。关闭后仅测光。手动多点需单独保存参数。")
+                }
+                Section("胶片") {
                     Text(viewModel.selectedFilm.name)
                     Picker("拍摄 EI", selection: Binding(get: { viewModel.effectiveISO }, set: viewModel.setEI)) {
                         ForEach([25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 3200, 6400], id: \.self) {
@@ -532,15 +571,47 @@ struct MainMeteringView: View {
 
     // MARK: - Actions
 
-    /// Wait for camera AE at the transformed point before recording EV100.
-    private func measure(at location: CGPoint) {
-        guard viewModel.canAddMeteringPoint else { return }
+    private func saveReading(still: Still? = nil, bulb: LongExposure? = nil) {
+        let mode = viewModel.mode
+        let previous = bulb == nil ? nil : savedIDs[mode]
+        guard var record = viewModel.makeRecord(
+            distance: cameraManager.rangefinder.isLocked ? cameraManager.rangefinder.meters : nil,
+            focalLength: focalLength, bulb: bulb,
+            date: still?.frame.capturedAt ?? frozen?.frame.capturedAt ?? Date(),
+            id: previous ?? UUID()) else { return }
+        let photo = still.map {
+            PreviewPhoto(source: $0.image, viewToSensor: $0.frame.viewToSensor,
+                         compensation: viewModel.previewCompensation)
+        }
+        record.presentationTime = (still ?? frozen)?.frame.presentationTime
+        record.sessionGeneration = (still ?? frozen)?.frame.sessionGeneration
+        if still != nil { savedIDs[mode] = record.id }
+        history.save(record, photo: photo)
+    }
 
+    private func measure(at location: CGPoint) {
+        guard viewModel.canAddMeteringPoint, !cameraManager.isMetering, !history.saving else { return }
+        let mode = viewModel.mode
+        let includePhoto = mode == .spot && savePhoto
         Task {
-            guard let reading = await cameraManager.meter(at: location) else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            let reading: CameraMeteringReading
+            var still: Still?
+            if includePhoto {
+                guard let capture = await cameraManager.meterWithFrame(at: location) else { return }
+                reading = capture.reading
+                still = (capture.frame, capture.image)
+            } else {
+                guard let result = await cameraManager.meter(at: location) else { return }
+                reading = result
+            }
+            guard viewModel.mode == mode, scenePhase != .background else { return }
             viewModel.addMeteringPoint(x: location.x, y: location.y, ev100: reading.ev100,
                                        rawEV100: reading.rawEV100, cameraID: reading.cameraID)
+            if let still {
+                spotStill = still
+                saveReading(still: still)
+            }
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
     }
 
@@ -580,7 +651,7 @@ private struct FeedbackView: View {
                 }
             }
             Section("隐私") {
-                Text("相机画面和深度数据在设备上处理。分区锁定的画面只暂存在内存中，解锁或清空本张即可释放。可在系统设置中关闭相机权限。")
+                Text("相机画面和深度数据在设备上处理。开启测光并拍照后，单点测光和分区锁定会把取景照片存入 App。可在测光记录中左滑删除。可在系统设置中关闭相机权限。")
                 Text("胶片标定、偏好和你主动记录的拍摄参数保存在本机。删除 App 会移除本机应用数据。LightMeter 不上传画面或记录，也不进行广告追踪。")
                 Text("复制模板只写入本机剪贴板，10 分钟后过期。只有你主动通过 TestFlight 提交反馈，开发者才会收到反馈内容。")
             }

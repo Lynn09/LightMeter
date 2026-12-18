@@ -10,47 +10,23 @@ enum ExposureStrategy: String, CaseIterable {
     case shadows = "保留暗部"
 }
 
-struct FrameRecord: Codable, Identifiable {
-    let id: UUID
-    let date: Date
-    let roll: Int
-    let number: Int
-    let film: String
-    let ei: Int
-    let focalLength: Int
-    let aperture: Double
-    let shutter: Double
-    let ev: Double
-    let adjustment: Double
-    let distance: Double?
-    var ndStops: Int?
-    var filmCorrection: Double?
-}
-
 @MainActor
 class MeteringViewModel: ObservableObject {
     private let defaults: UserDefaults?
-    @Published private(set) var records: [FrameRecord] = []
-    @Published private(set) var roll = 1
-    var frameCount: Int { records.last(where: { $0.roll == roll })?.number ?? 0 }
-
-    func recordFrame(distance: Double?, focalLength: Int, bulb: LongExposure? = nil) {
-        guard currentExposure.ev.isFinite else { return }
+    func makeRecord(distance: Double?, focalLength: Int, bulb: LongExposure? = nil,
+                    date: Date = Date(), id: UUID = UUID()) -> FrameRecord? {
+        guard currentExposure.ev.isFinite else { return nil }
         let point = selectedPoint?.exposureParams
-        let record = FrameRecord(id: UUID(), date: Date(), roll: roll, number: frameCount + 1,
+        return FrameRecord(id: id, date: date, roll: nil, number: nil,
                                  film: selectedFilm.name, ei: effectiveISO, focalLength: focalLength,
                                  aperture: point?.aperture ?? currentExposure.aperture,
                                  shutter: bulb?.seconds ?? point?.shutterSpeed ?? currentExposure.shutterSpeed,
                                  ev: point?.ev ?? currentExposure.ev, adjustment: currentExposure.adjustment,
-                                 distance: distance, ndStops: bulb?.ndStops, filmCorrection: bulb?.extraStops)
-        records.append(record)
-        if let data = try? JSONEncoder().encode(records) { defaults?.set(data, forKey: "meter.records") }
-    }
-
-    func startRoll() {
-        if frameCount > 0 { roll += 1 }
-        defaults?.set(roll, forKey: "meter.roll")
-        newFrame()
+                                 distance: distance, ndStops: bulb?.ndStops, filmCorrection: bulb?.extraStops,
+                                 method: activeMethod.rawValue, filmKey: selectedFilm.packagingImageName,
+                                 cameraID: meteringPoints.first?.cameraID,
+                                 zoneDivisions: activeMethod == .zones ? zoneDivisions : nil,
+                                 sampledEVs: meteringPoints.map(\.ev))
     }
 
     func newFrame() {
@@ -77,11 +53,6 @@ class MeteringViewModel: ObservableObject {
             selectedFilm = film
         }
         filmCalibration = FilmCalibration.load(for: selectedFilm, defaults: defaults)
-        if let data = defaults.data(forKey: "meter.records"),
-           let saved = try? JSONDecoder().decode([FrameRecord].self, from: data) {
-            records = saved
-        }
-        roll = max(1, defaults.integer(forKey: "meter.roll"), records.last?.roll ?? 1)
         let divisions = defaults.integer(forKey: "meter.divisions")
         if (3...5).contains(divisions) { zoneDivisions = divisions }
         let ei = defaults.integer(forKey: "meter.ei")
@@ -234,7 +205,6 @@ class MeteringViewModel: ObservableObject {
         updateExposureParameters()
     }
     func selectFilm(_ film: FilmPreset) {
-        if film != selectedFilm && frameCount > 0 { startRoll() }
         selectedFilm = film
         filmCalibration = FilmCalibration.load(for: film, defaults: defaults)
         effectiveISO = film.iso

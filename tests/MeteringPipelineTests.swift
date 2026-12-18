@@ -84,19 +84,19 @@ enum MeteringPipelineTests {
         camera.resetShutterOffset()
         camera.strategy = .highlights
         check(abs(camera.meteringPoints[1].zonePosition! - 9) < 0.001, "Place brightest sample at film limit")
-        check(camera.records.isEmpty, "Metering alone never consumes a frame")
-        camera.recordFrame(distance: 2.7, focalLength: 50)
+        check(defaults.data(forKey: "meter.records") == nil, "Metering alone never consumes a frame")
+        let first = camera.makeRecord(distance: 2.7, focalLength: 50)!
         let restored = MeteringViewModel(defaults: defaults)
         check(restored.selectedFilm == .portra400 && restored.mode == .metering && restored.effectiveISO == 200, "Restore film and method")
         check(restored.lockedShutter == 1.0 / 125 && restored.meteringPoints.isEmpty, "Restore settings without stale readings")
-        check(restored.records.first?.distance == 2.7 && restored.records.first?.ei == 200, "Save frame details locally")
+        check(first.distance == 2.7 && first.ei == 200 && first.roll == nil && first.number == nil, "Save frame details locally")
         let bulb = LongExposure(base: 0.25, ndStops: 10, extraStops: 1)!
-        camera.recordFrame(distance: nil, focalLength: 50, bulb: bulb)
-        let history = MeteringViewModel(defaults: defaults).records
+        let second = camera.makeRecord(distance: nil, focalLength: 50, bulb: bulb)!
+        let history = try! JSONDecoder().decode([FrameRecord].self, from: JSONEncoder().encode([first, second]))
         check(history.count == 2 && history[0].ndStops == nil && history[1].shutter == 512 && history[1].ndStops == 10,
               "Normal and long exposures coexist across launches")
         restored.newFrame()
-        check(restored.records.count == 1 && restored.meteringPoints.isEmpty, "Reset only the live readings")
+        check(restored.makeRecord(distance: nil, focalLength: 50) == nil && restored.meteringPoints.isEmpty, "Reset only the live readings")
         restored.lockAperture(4)
         check(restored.lockedShutter == nil, "Only one priority at a time")
         let depth = ExposureCalculator.depthOfField(meters: 2.7, focalLength: 50, aperture: 4, circle: 0.03)!
@@ -143,6 +143,8 @@ enum MeteringPipelineTests {
         matrix.showRangefinder = true
         matrix.showRangefinder = false
         check(matrix.currentExposure.ev == 10.5, "Restore locked zones with revised camera calibration")
+        let held = matrix.makeRecord(distance: nil, focalLength: 35)!
+        check(held.zoneDivisions == 3 && held.sampledEVs?.count == 9, "Persist locked zone sample context")
         matrix.unlockZones()
         check(matrix.meteringPoints.isEmpty && !matrix.currentExposure.ev.isFinite, "Unlock clears the previous frame")
         for n in 4...5 {

@@ -70,13 +70,39 @@ struct ZoneMeteringReading: Equatable, Sendable {
 
 import VideoToolbox
 
+/// Capture PTS and wall clock are different clocks. Age is measured only against delivery uptime.
+struct FrameTiming: Sendable {
+    let presentationTime: TimeInterval?
+    let capturedAt: Date
+    let deliveredAt: TimeInterval
+    let sessionGeneration: Int
+
+    init(presentationTime: TimeInterval?, deliveredAt: TimeInterval,
+         sessionGeneration: Int, capturedAt: Date = Date()) {
+        self.presentationTime = presentationTime.flatMap { $0.isFinite ? $0 : nil }
+        self.capturedAt = capturedAt
+        self.deliveredAt = deliveredAt
+        self.sessionGeneration = sessionGeneration
+    }
+
+    func isCurrent(generation: Int, now: TimeInterval, maxAge: TimeInterval) -> Bool {
+        generation == sessionGeneration && now >= deliveredAt && now - deliveredAt <= maxAge
+    }
+}
+
 /// Retain one immutable camera sample with its original crop, never a stream of frames.
 final class ZoneFrame: @unchecked Sendable {
     let reading: ZoneMeteringReading
     let viewToSensor: CGAffineTransform
+    let timing: FrameTiming
+    var capturedAt: Date { timing.capturedAt }
+    var presentationTime: TimeInterval? { timing.presentationTime }
+    var sessionGeneration: Int { timing.sessionGeneration }
     private let buffer: CVPixelBuffer
 
-    init(reading: ZoneMeteringReading, buffer: CVPixelBuffer, viewToSensor: CGAffineTransform) {
+    init(reading: ZoneMeteringReading, buffer: CVPixelBuffer, viewToSensor: CGAffineTransform,
+         timing: FrameTiming? = nil) {
+        self.timing = timing ?? FrameTiming(presentationTime: nil, deliveredAt: reading.time, sessionGeneration: 0)
         self.reading = reading
         self.buffer = buffer
         self.viewToSensor = viewToSensor

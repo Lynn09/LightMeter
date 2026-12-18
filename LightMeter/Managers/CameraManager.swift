@@ -100,6 +100,27 @@ final class CameraManager: NSObject, ObservableObject {
     // Protect frame timing and assist scheduling across capture, rendering and UI queues.
     nonisolated private let frameLock = NSLock()
     nonisolated(unsafe) private var lastFrameTime: TimeInterval?
+    nonisolated(unsafe) private var sessionGeneration = 0
+
+    // Only the latest sample is retained during a spot request. All accesses use frameLock.
+    private struct SpotSample {
+        let buffer: CVPixelBuffer
+        let exposure: CameraExposureSnapshot
+        let timing: FrameTiming
+    }
+    nonisolated(unsafe) private var spotRequest: Int?
+    nonisolated(unsafe) private var spotSample: SpotSample?
+
+    nonisolated private func setVideoOutput(_ output: AVCaptureVideoDataOutput?) {
+        frameLock.withLock {
+            videoDataOutput = output
+            lastFrameTime = nil
+            sessionGeneration += 1
+            assistGeneration += 1
+            spotSample = nil
+            spotRequest = nil
+        }
+    }
 
     let assistDisplay = PreviewAssistDisplay()
     nonisolated private let assistQueue = DispatchQueue(label: "com.lightmeter.preview.assist")
@@ -133,7 +154,9 @@ final class CameraManager: NSObject, ObservableObject {
     func captureZones() -> (frame: ZoneFrame, image: CGImage)? {
         guard isRunning, let zoneFrame, let zoneReading, zoneReading.isStable,
               viewToSensor() == zoneFrame.viewToSensor,
-              ProcessInfo.processInfo.systemUptime - zoneReading.time <= 0.5, let image = zoneFrame.snapshot() else {
+              zoneFrame.timing.isCurrent(generation: frameLock.withLock { sessionGeneration },
+                                         now: ProcessInfo.processInfo.systemUptime, maxAge: 0.5),
+              let image = zoneFrame.snapshot() else {
             meteringMessage = "分区测光尚未稳定，请稍后重试。"
             return nil
         }
@@ -291,7 +314,10 @@ final class CameraManager: NSObject, ObservableObject {
     /// 停止相机会话
     func stopSession() {
         zoneFrame = nil
-        frameLock.withLock { assistGeneration += 1 }
+        frameLock.withLock {
+            sessionGeneration += 1
+            assistGeneration += 1
+        }
         assistDisplay.frame = nil
         #if DEBUG
         print("[LightMeter camera] stop requested")
@@ -346,7 +372,7 @@ final class CameraManager: NSObject, ObservableObject {
                 self.session.inputs.forEach { self.session.removeInput($0) }
                 self.session.outputs.forEach { self.session.removeOutput($0) }
                 self.videoDeviceInput = nil
-                self.videoDataOutput = nil
+                self.setVideoOutput(nil)
                 // A depth configuration failure must not disable the regular camera.
                 do {
                     try self.addVideoInput(allowLiDAR: false)
@@ -361,7 +387,7 @@ final class CameraManager: NSObject, ObservableObject {
                     self.session.inputs.forEach { self.session.removeInput($0) }
                     self.session.outputs.forEach { self.session.removeOutput($0) }
                     self.videoDeviceInput = nil
-                    self.videoDataOutput = nil
+                    self.setVideoOutput(nil)
                 }
                 Task { @MainActor in
                     self.error = .configurationFailed(error.localizedDescription)
@@ -392,12 +418,9 @@ final class CameraManager: NSObject, ObservableObject {
                 self.session.outputs.forEach { self.session.removeOutput($0) }
                 self.session.inputs.forEach { self.session.removeInput($0) }
                 self.videoDeviceInput = nil
-                self.videoDataOutput = nil
+                self.setVideoOutput(nil)
                 self.depthDataOutput = nil
                 self.depthReceiver = nil
-                self.frameLock.lock()
-                self.lastFrameTime = nil
-                self.frameLock.unlock()
                 do {
                     try self.addVideoInput(allowLiDAR: false)
                     try self.addVideoDataOutput()
@@ -414,7 +437,7 @@ final class CameraManager: NSObject, ObservableObject {
                     self.session.inputs.forEach { self.session.removeInput($0) }
                     self.session.outputs.forEach { self.session.removeOutput($0) }
                     self.videoDeviceInput = nil
-                    self.videoDataOutput = nil
+                    self.setVideoOutput(nil)
                     self.session.commitConfiguration()
                     Task { @MainActor in self.error = .configurationFailed(error.localizedDescription) }
                 }
@@ -451,7 +474,7 @@ final class CameraManager: NSObject, ObservableObject {
                 connection.videoOrientation = .landscapeRight
             }
         }
-        self.videoDataOutput = videoDataOutput
+        setVideoOutput(videoDataOutput)
     }
 
     // MARK: - Public Metering Methods
@@ -491,27 +514,58 @@ final class CameraManager: NSObject, ObservableObject {
 
     func cancelMetering() {
         measurementGeneration += 1
+        frameLock.withLock {
+            spotRequest = nil
+            spotSample = nil
+        }
         isMetering = false
         meteringMessage = nil
     }
 
-    /// Uses the preview layer's transform, including portrait rotation and aspect-fill crop.
-    func meter(at normalizedPreviewPoint: CGPoint) async -> CameraMeteringReading? {
+    func meter(at point: CGPoint) async -> CameraMeteringReading? {
+        await meteredFrame(at: point)?.reading
+    }
+
+    func meterWithFrame(at point: CGPoint) async -> (reading: CameraMeteringReading, frame: ZoneFrame, image: CGImage)? {
+        guard let result = await meteredFrame(at: point), !Task.isCancelled else { return nil }
+        guard isRunning, viewToSensor() == result.frame.viewToSensor,
+              result.frame.timing.isCurrent(generation: frameLock.withLock { sessionGeneration },
+                                            now: ProcessInfo.processInfo.systemUptime, maxAge: 0.3),
+              let image = result.frame.snapshot() else {
+            meteringMessage = "无法定格测光画面，请重试。"
+            return nil
+        }
+        return (result.reading, result.frame, image)
+    }
+
+    private func meteredFrame(at normalizedPreviewPoint: CGPoint) async -> (reading: CameraMeteringReading, frame: ZoneFrame)? {
         guard !isMetering else { return nil }
-        guard isRunning, hasVideoFrames, let layer = registeredPreviewLayer,
+        guard isRunning, hasVideoFrames, let layer = registeredPreviewLayer, let crop = viewToSensor(),
               layer.bounds.width > 0, layer.bounds.height > 0 else {
             meteringMessage = "相机尚未就绪，请稍后再测光。"
             return nil
         }
-        let layerPoint = CGPoint(x: normalizedPreviewPoint.x * layer.bounds.width,
-                                 y: normalizedPreviewPoint.y * layer.bounds.height)
-        let devicePoint = layer.captureDevicePointConverted(fromLayerPoint: layerPoint)
+        let devicePoint = normalizedPreviewPoint.applying(crop)
+        guard (0...1).contains(devicePoint.x), (0...1).contains(devicePoint.y) else {
+            meteringMessage = "测光位置不在取景范围内。"
+            return nil
+        }
         isMetering = true
         meteringMessage = nil
+        measurementGeneration += 1
         let generation = measurementGeneration
-        defer { if measurementGeneration == generation { isMetering = false } }
+        let sessionID = frameLock.withLock { sessionGeneration }
+        defer {
+            frameLock.withLock {
+                if spotRequest == generation {
+                    spotRequest = nil
+                    spotSample = nil
+                }
+            }
+            if measurementGeneration == generation { isMetering = false }
+        }
         do {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let cameraID: String = try await withCheckedThrowingContinuation { continuation in
                 sessionQueue.async { [weak self] in
                     guard let self, let device = self.videoDeviceInput?.device, self.session.isRunning else {
                         continuation.resume(throwing: CameraError.deviceNotFound)
@@ -527,25 +581,41 @@ final class CameraManager: NSObject, ObservableObject {
                         device.setExposureTargetBias(0, completionHandler: nil)
                         device.exposureMode = .continuousAutoExposure
                         device.unlockForConfiguration()
-                        continuation.resume()
+                        continuation.resume(returning: device.uniqueID)
                     } catch { continuation.resume(throwing: error) }
                 }
             }
             // The device may briefly report its previous stable state after changing the ROI.
             try await Task.sleep(nanoseconds: 300_000_000)
+            guard generation == measurementGeneration, !Task.isCancelled else { return nil }
+            frameLock.withLock { spotRequest = generation }
             var convergence = ExposureConvergence()
             for _ in 0..<60 {
                 try Task.checkCancellation()
-                guard generation == measurementGeneration else { return nil }
-                let snapshot = await exposureSnapshot()
-                guard generation == measurementGeneration, !Task.isCancelled, isRunning else { return nil }
-                if let snapshot, let raw = convergence.append(snapshot) {
-                    let calibrated = raw + Self.calibration(for: snapshot.cameraID)
-                    #if DEBUG
-                    print("[LightMeter metering] stable EV100=\(calibrated), spread=\(convergence.spread)")
-                    #endif
-                    return CameraMeteringReading(rawEV100: raw, ev100: calibrated,
-                        cameraID: snapshot.cameraID, spreadEV: convergence.spread)
+                guard generation == measurementGeneration, isRunning else { return nil }
+                guard registeredPreviewLayer === layer, viewToSensor() == crop,
+                      frameLock.withLock({ sessionGeneration == sessionID }) else {
+                    meteringMessage = "取景范围已变化，请重新测光。"
+                    return nil
+                }
+                guard let sample = frameLock.withLock({ spotSample }),
+                      sample.exposure.cameraID == cameraID,
+                      sample.timing.isCurrent(generation: sessionID, now: ProcessInfo.processInfo.systemUptime, maxAge: 0.3)
+                else {
+                    // A gap in delivery invalidates all previous evidence of AE convergence.
+                    convergence = ExposureConvergence()
+                    try await Task.sleep(nanoseconds: 40_000_000)
+                    continue
+                }
+                if let raw = convergence.append(sample.exposure) {
+                    let calibrated = raw + Self.calibration(for: cameraID)
+                    let reading = CameraMeteringReading(rawEV100: raw, ev100: calibrated,
+                        cameraID: cameraID, spreadEV: convergence.spread)
+                    // Convergence averages four stable samples. The last one supplies the image.
+                    let spot = ZoneMeteringReading(cells: [], rawEV100: raw, ev100: calibrated,
+                        cameraID: cameraID, isStable: true, time: sample.timing.deliveredAt)
+                    return (reading, ZoneFrame(reading: spot, buffer: sample.buffer,
+                                               viewToSensor: crop, timing: sample.timing))
                 }
                 try await Task.sleep(nanoseconds: 40_000_000)
             }
@@ -557,26 +627,6 @@ final class CameraManager: NSObject, ObservableObject {
             if generation == measurementGeneration { meteringMessage = error.localizedDescription }
         }
         return nil
-    }
-
-    private func exposureSnapshot() async -> CameraExposureSnapshot? {
-        await withCheckedContinuation { continuation in
-            sessionQueue.async { [weak self] in
-                guard let self, let device = self.videoDeviceInput?.device, self.session.isRunning else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                self.frameLock.lock()
-                let lastFrameTime = self.lastFrameTime
-                self.frameLock.unlock()
-                let fresh = lastFrameTime.map { ProcessInfo.processInfo.systemUptime - $0 < 0.3 } ?? false
-                continuation.resume(returning: CameraExposureSnapshot(aperture: Double(device.lensAperture),
-                    duration: CMTimeGetSeconds(device.exposureDuration), iso: Double(device.iso),
-                    targetOffset: Double(device.exposureTargetOffset), targetBias: Double(device.exposureTargetBias),
-                    isAdjusting: device.isAdjustingExposure, hasFreshFrame: fresh, cameraID: device.uniqueID,
-                    frameTime: lastFrameTime))
-            }
-        }
     }
 
     nonisolated private static func calibration(for cameraID: String) -> Double {
@@ -661,6 +711,12 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let now = ProcessInfo.processInfo.systemUptime
         frameLock.lock()
+        guard videoDataOutput === output else {
+            frameLock.unlock()
+            return
+        }
+        let request = spotRequest
+        let sessionID = sessionGeneration
         let isFirstFrame = lastFrameTime == nil
         lastFrameTime = now
         let shouldAnalyze = !assistBusy && now >= nextAssistTime && (assist != nil || zonesEnabled)
@@ -673,10 +729,27 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             nextAssistTime = now + 0.1
         }
         frameLock.unlock()
+        guard request != nil || shouldAnalyze || isFirstFrame else { return }
+        let timing = FrameTiming(presentationTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds,
+                                 deliveredAt: now, sessionGeneration: sessionID)
+        let device = request != nil || (shouldAnalyze && transform != nil)
+            ? (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device : nil
+        if let request, let device {
+            // AVCaptureDevice reports delivery-time metadata, not per-frame photo EXIF.
+            let exposure = CameraExposureSnapshot(aperture: Double(device.lensAperture),
+                duration: CMTimeGetSeconds(device.exposureDuration), iso: Double(device.iso),
+                targetOffset: Double(device.exposureTargetOffset), targetBias: Double(device.exposureTargetBias),
+                isAdjusting: device.isAdjustingExposure, hasFreshFrame: true, cameraID: device.uniqueID,
+                frameTime: timing.presentationTime ?? now)
+            frameLock.withLock {
+                if spotRequest == request, sessionID == sessionGeneration {
+                    spotSample = SpotSample(buffer: buffer, exposure: exposure, timing: timing)
+                }
+            }
+        }
         // Keep at most one buffer in flight so analysis never queues behind camera frames.
         if shouldAnalyze {
             // Read exposure from this output's camera at delivery, before hopping queues.
-            let device = transform != nil ? (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device : nil
             let ev = device.flatMap {
                 ExposureCalculator.ev100(aperture: Double($0.lensAperture),
                                          duration: CMTimeGetSeconds($0.exposureDuration), iso: Double($0.iso))
@@ -688,7 +761,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
                 if let transform, let ev, let cameraID {
                     reading = ZoneMeteringReading.measure(buffer, viewToSensor: transform,
                         cameraEV: ev, calibration: Self.calibration(for: cameraID),
-                        cameraID: cameraID, isStable: stable, time: now, divisions: divisions).map { ZoneFrame(reading: $0, buffer: buffer, viewToSensor: transform) }
+                        cameraID: cameraID, isStable: stable, time: now, divisions: divisions).map { ZoneFrame(reading: $0, buffer: buffer, viewToSensor: transform, timing: timing) }
                 }
                 let image = settings?.render(buffer)
                 Task { @MainActor [weak self, reading] in

@@ -1,6 +1,11 @@
 import AVFoundation
 import Combine
 
+@MainActor
+final class PreviewAssistDisplay: ObservableObject {
+    @Published var frame: (image: CGImage, transform: CGAffineTransform, time: TimeInterval)?
+}
+
 // MARK: - Camera Manager
 
 /// 相机管理器
@@ -47,6 +52,9 @@ final class CameraManager: NSObject, ObservableObject {
     }
 
     func expireDistance() {
+        if let frame = assistDisplay.frame, ProcessInfo.processInfo.systemUptime - frame.time > 0.5 {
+            assistDisplay.frame = nil
+        }
         rangefinder.expire(at: ProcessInfo.processInfo.systemUptime)
         guard let startedAt = startupRequestedAt, error == nil else { return }
         let elapsed = ProcessInfo.processInfo.systemUptime - startedAt
@@ -86,9 +94,45 @@ final class CameraManager: NSObject, ObservableObject {
     /// 视频输出队列（用于处理帧数据）
     nonisolated private let videoOutputQueue = DispatchQueue(label: "com.lightmeter.video.output", qos: .userInitiated)
 
-    // The video and session queues share only the last valid frame's arrival time.
+    // Protect frame timing and assist scheduling across capture, rendering and UI queues.
     nonisolated private let frameLock = NSLock()
     nonisolated(unsafe) private var lastFrameTime: TimeInterval?
+
+    let assistDisplay = PreviewAssistDisplay()
+    nonisolated private let assistQueue = DispatchQueue(label: "com.lightmeter.preview.assist")
+    nonisolated(unsafe) private var assist: PreviewAssist?
+    nonisolated(unsafe) private var assistGeneration = 0
+    nonisolated(unsafe) private var assistBusy = false
+    nonisolated(unsafe) private var nextAssistTime: TimeInterval = 0
+
+    func configureAssist(mode: PreviewAssist.Mode, compensation: Double) {
+        let settings = mode == .off ? nil : PreviewAssist(mode: mode, compensation: compensation)
+        frameLock.withLock {
+            assist = settings
+            assistGeneration += 1
+            nextAssistTime = 0
+        }
+        assistDisplay.frame = nil
+    }
+
+    private func displayAssist(_ image: CGImage?, generation: Int, time: TimeInterval) {
+        let current = frameLock.withLock {
+            assistBusy = false
+            return generation == assistGeneration
+        }
+        guard current, isRunning, let image, let layer = registeredPreviewLayer,
+              !layer.bounds.isEmpty, ProcessInfo.processInfo.systemUptime - time < 0.5 else { return }
+
+        // Map the sensor axes through the preview's rotation and aspect-fill crop.
+        let origin = layer.layerPointConverted(fromCaptureDevicePoint: .zero)
+        let x = layer.layerPointConverted(fromCaptureDevicePoint: CGPoint(x: 1, y: 0))
+        let y = layer.layerPointConverted(fromCaptureDevicePoint: CGPoint(x: 0, y: 1))
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        let transform = CGAffineTransform(a: (x.x - origin.x) / w, b: (x.y - origin.y) / w,
+                                          c: (y.x - origin.x) / h, d: (y.y - origin.y) / h,
+                                          tx: origin.x, ty: origin.y)
+        assistDisplay.frame = (image, transform, time)
+    }
 
     @Published private(set) var isMetering = false
     @Published private(set) var meteringMessage: String?
@@ -193,6 +237,8 @@ final class CameraManager: NSObject, ObservableObject {
 
     /// 停止相机会话
     func stopSession() {
+        frameLock.withLock { assistGeneration += 1 }
+        assistDisplay.frame = nil
         #if DEBUG
         print("[LightMeter camera] stop requested")
         #endif
@@ -344,6 +390,13 @@ final class CameraManager: NSObject, ObservableObject {
         }
 
         session.addOutput(videoDataOutput)
+        if let connection = videoDataOutput.connection(with: .video) {
+            if #available(iOS 17, *) {
+                if connection.isVideoRotationAngleSupported(0) { connection.videoRotationAngle = 0 }
+            } else if connection.isVideoOrientationSupported {
+                connection.videoOrientation = .landscapeRight
+            }
+        }
         self.videoDataOutput = videoDataOutput
     }
 
@@ -547,11 +600,27 @@ final class CameraManager: NSObject, ObservableObject {
 extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
 
     nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard CMSampleBufferGetImageBuffer(sampleBuffer) != nil else { return }
+        guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
         frameLock.lock()
         let isFirstFrame = lastFrameTime == nil
-        lastFrameTime = ProcessInfo.processInfo.systemUptime
+        lastFrameTime = now
+        let settings = !assistBusy && now >= nextAssistTime ? assist : nil
+        let generation = assistGeneration
+        if settings != nil {
+            assistBusy = true
+            nextAssistTime = now + 0.1
+        }
         frameLock.unlock()
+        // Keep at most one buffer in flight so analysis never queues behind camera frames.
+        if let settings {
+            assistQueue.async(execute: DispatchWorkItem { [weak self] in
+                let image = settings.render(buffer)
+                Task { @MainActor [weak self] in
+                    self?.displayAssist(image, generation: generation, time: now)
+                }
+            })
+        }
         if isFirstFrame {
             #if DEBUG
             print("[LightMeter camera] first video frame")

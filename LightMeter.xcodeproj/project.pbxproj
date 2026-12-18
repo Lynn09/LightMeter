@@ -28,6 +28,7 @@
 		27BF00000000000000000003 /* CenterRangefinderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000003 /* CenterRangefinderView.swift */; };
 		27BF00000000000000000004 /* CameraStartupRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000004 /* CameraStartupRecovery.swift */; };
 		27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000005 /* CameraMeteringReading.swift */; };
+		27BF00000000000000000008 /* PreviewAssist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000008 /* PreviewAssist.swift */; };
 		27BF00000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000006; };
 /* End PBXBuildFile section */
 
@@ -55,6 +56,7 @@
 		27AF00000000000000000003 /* CenterRangefinderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CenterRangefinderView.swift; sourceTree = "<group>"; };
 		27AF00000000000000000004 /* CameraStartupRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStartupRecovery.swift; sourceTree = "<group>"; };
 		27AF00000000000000000005 /* CameraMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMeteringReading.swift; sourceTree = "<group>"; };
+		27AF00000000000000000008 /* PreviewAssist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAssist.swift; sourceTree = "<group>"; };
 		27AF00000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -128,6 +130,7 @@
 			isa = PBXGroup;
 			children = (
 				27AF00000000000000000005 /* CameraMeteringReading.swift */,
+				27AF00000000000000000008 /* PreviewAssist.swift */,
 				27AF00000000000000000004 /* CameraStartupRecovery.swift */,
 				27AF00000000000000000001 /* RangefinderReading.swift */,
 				886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */,
@@ -201,6 +204,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */,
+				27BF00000000000000000008 /* PreviewAssist.swift in Sources */,
 				27BF00000000000000000004 /* CameraStartupRecovery.swift in Sources */,
 				27BF00000000000000000003 /* CenterRangefinderView.swift in Sources */,
 				27BF00000000000000000002 /* LiDARDepthReceiver.swift in Sources */,

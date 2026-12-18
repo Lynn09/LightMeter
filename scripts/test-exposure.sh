@@ -21,3 +21,7 @@ swiftc -module-cache-path "$test_dir/module-cache" \
     LightMeter/Models/FilmPreset.swift tests/FilmPresetsTests.swift \
     -o "$test_dir/film-tests"
 "$test_dir/film-tests"
+swiftc -module-cache-path "$test_dir/module-cache" \
+    LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewAssist.swift \
+    tests/PreviewAssistTests.swift -o "$test_dir/preview-tests"
+"$test_dir/preview-tests"

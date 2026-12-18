@@ -35,6 +35,7 @@ struct CameraPreviewView: View {
     var isMetering = false
     var meteringMessage: String?
     var previewCompensation = 0.0
+    var assistDisplay: PreviewAssistDisplay?
 
     // MARK: - Body
 
@@ -52,6 +53,13 @@ struct CameraPreviewView: View {
                             (previewCompensation > 0 ? Color.white : Color.black)
                                 .opacity(ExposureCalculator.previewOverlayOpacity(stops: previewCompensation))
                                 .allowsHitTesting(false)
+                        }
+                        .overlay {
+                            if let assistDisplay, mode != .rangefinder {
+                                PreviewAssistOverlay(display: assistDisplay)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
                         }
                 } else {
                     Color.black
@@ -235,4 +243,20 @@ private class VideoPreviewView: UIView {
             print("Selected point: \(point.id)")
         }
     )
+}
+
+private struct PreviewAssistOverlay: View {
+    @ObservedObject var display: PreviewAssistDisplay
+
+    var body: some View {
+        GeometryReader { _ in
+            if let frame = display.frame {
+                Image(decorative: frame.image, scale: 1)
+                    .resizable()
+                    .interpolation(.none)
+                    .frame(width: CGFloat(frame.image.width), height: CGFloat(frame.image.height))
+                    .transformEffect(frame.transform)
+            }
+        }
+    }
 }

@@ -22,6 +22,7 @@ struct MainMeteringView: View {
     private enum Control { case film, aperture, shutter }
     @State private var expandedControl: Control?
 
+    @State private var assistMode: PreviewAssist.Mode = .off
     @State private var showBulb = false
     @State private var showSettings = false
     @AppStorage("lens.mm") private var focalLength = 50
@@ -70,9 +71,19 @@ struct MainMeteringView: View {
                 onPreviewLayerAvailable: { cameraManager.registerPreviewLayer($0) },
                 isMetering: isMeteringMode && cameraManager.isMetering,
                 meteringMessage: isMeteringMode ? cameraManager.meteringMessage : nil,
-                previewCompensation: viewModel.previewCompensation
+                previewCompensation: viewModel.previewCompensation,
+                assistDisplay: cameraManager.assistDisplay
             )
             .frame(maxHeight: .infinity)
+            .onAppear { updateAssist() }
+            .onChange(of: assistMode) { _ in updateAssist() }
+            .onChange(of: viewModel.previewCompensation) { _ in updateAssist() }
+            .onChange(of: isMeteringMode) { _ in updateAssist() }
+            .overlay(alignment: .topLeading) {
+                if isMeteringMode && expandedControl != .film && !cameraManager.isMetering && cameraManager.meteringMessage == nil {
+                    assistButton.padding(12)
+                }
+            }
             .overlay(alignment: .top) {
                 if isMeteringMode && expandedControl == .film {
                     FilmSelectorView(selectedFilm: viewModel.selectedFilm) { film in
@@ -182,6 +193,52 @@ struct MainMeteringView: View {
                 cameraManager.stopSession()
             }
         }
+    }
+
+    private func updateAssist() {
+        cameraManager.configureAssist(mode: isMeteringMode ? assistMode : .off,
+                                      compensation: viewModel.previewCompensation)
+    }
+
+    private var assistButton: some View {
+        Button {
+            switch assistMode {
+            case .off: assistMode = .warnings
+            case .warnings: assistMode = .falseColor
+            case .falseColor: assistMode = .off
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "circle.lefthalf.filled")
+                    .foregroundStyle(assistMode == .off ? Color.white : .yellow)
+                switch assistMode {
+                case .off: Text("曝光辅助")
+                case .warnings: Text("蓝 ≤5% · 斜纹 ≥95%")
+                case .falseColor:
+                    Text("暗")
+                    HStack(spacing: 1) {
+                        ForEach(PreviewAssist.palette, id: \.self) { rgba in
+                            Color(red: Double(rgba >> 24) / 255,
+                                  green: Double((rgba >> 16) & 255) / 255,
+                                  blue: Double((rgba >> 8) & 255) / 255)
+                                .frame(width: 9, height: 12)
+                        }
+                    }
+                    Text("亮")
+                }
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .background(.black.opacity(0.74), in: Capsule())
+            .frame(minHeight: 44, alignment: .top)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("曝光辅助")
+        .accessibilityValue(assistMode.rawValue)
+        .accessibilityHint("依次切换明暗警示、假色分区和关闭")
     }
 
     private var isMeteringMode: Bool { !viewModel.showRangefinder }

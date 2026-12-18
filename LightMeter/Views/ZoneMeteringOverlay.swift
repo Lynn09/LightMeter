@@ -1,22 +1,36 @@
 import SwiftUI
 
-/// Row-major EV offsets relative to the recommended exposure, including user compensation.
+extension ZoneMap {
+    func tint(_ cell: Cell) -> Color {
+        if cell.id == low { return MeterStyle.shadow }
+        if cell.id == high { return MeterStyle.amber }
+        return MeterStyle.paper
+    }
+
+    func scaleTitle(_ cell: Cell) -> String {
+        let role = cell.id == low ? "暗部 " : cell.id == high ? "高光 " : "选区 "
+        return role + title(cell)
+    }
+
+    func title(_ cell: Cell) -> String {
+        if cell.id == low { return "↓ " + cell.coordinate }
+        if cell.id == high { return "↑ " + cell.coordinate }
+        return cell.coordinate
+    }
+}
+
 struct ZoneMeteringOverlay: View {
-    @ObservedObject var viewModel: MeteringViewModel
-    let reading: ZoneMeteringReading?
+    let divisions: Int
+    let map: ZoneMap
+    let calibration: FilmCalibration
+    let select: (Int) -> Void
 
     var body: some View {
-        let n = viewModel.zoneDivisions
-        let locked = !viewModel.meteringPoints.isEmpty
-        let offsets = locked
-            ? viewModel.meteringPoints.map { ($0.zonePosition ?? 5) - 5 }
-            : reading.map(viewModel.liveZoneOffsets) ?? []
-        let clipped = locked ? viewModel.meteringPoints.map(\.isClipped) : reading?.cells.map(\.isClipped) ?? []
         GeometryReader { geometry in
-            let width = geometry.size.width / CGFloat(n)
-            let height = geometry.size.height / CGFloat(n)
+            let width = geometry.size.width / CGFloat(divisions)
+            let height = geometry.size.height / CGFloat(divisions)
             Path { path in
-                for line in 1..<n {
+                for line in 1..<divisions {
                     let step = CGFloat(line)
                     path.move(to: CGPoint(x: width * step, y: 0))
                     path.addLine(to: CGPoint(x: width * step, y: geometry.size.height))
@@ -24,38 +38,48 @@ struct ZoneMeteringOverlay: View {
                     path.addLine(to: CGPoint(x: geometry.size.width, y: height * step))
                 }
             }
-            .stroke(.white.opacity(0.45), lineWidth: 0.7)
-            .shadow(radius: 1)
-            if offsets.count == n * n && clipped.count == n * n {
-                ForEach(0..<(n * n), id: \.self) { index in
-                    let row = CGFloat(index / n)
-                    let column = CGFloat(index % n)
-                    badge(offsets[index], clipped: clipped[index], locked: locked)
-                        .frame(width: width - 3)
-                        .position(x: (column + 0.5) * width,
-                                  y: min(geometry.size.height - 72, max(58, (row + 0.5) * height)))
-                        .accessibilityLabel("第\(index + 1)区")
+            .stroke(MeterStyle.paper.opacity(0.38), lineWidth: 0.7)
+            .allowsHitTesting(false)
+            ForEach(map.cells) { cell in
+                let row = cell.id / divisions
+                let column = cell.id % divisions
+                let focused = map.selected == cell.id
+                Button { select(cell.id) } label: {
+                    badge(cell)
+                        .offset(y: row == 0 ? max(0, min(height - 17, 63 - height / 2)) : row == divisions - 1 ? -max(0, min(height - 17, 74 - height / 2)) : 0)
+                        .frame(width: width, height: height)
+                        .contentShape(Rectangle())
+                        .overlay {
+                            if focused { Rectangle().strokeBorder(map.tint(cell), lineWidth: 2) }
+                        }
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(cell.coordinate + (cell.id == map.low ? " 最暗区" : cell.id == map.high ? " 最亮区" : " 区"))
+                .accessibilityValue(String(format: "%+.1f EV", cell.offset) + (cell.clipped ? "，预览截断" : ""))
+                .accessibilityHint("在分区尺上定位，再点一次恢复明暗标记")
+                .accessibilityAddTraits(focused ? .isSelected : [])
+                .position(x: (CGFloat(column) + 0.5) * width, y: (CGFloat(row) + 0.5) * height)
             }
         }
     }
 
-    private func badge(_ value: Double, clipped: Bool, locked: Bool) -> some View {
-        let risk = viewModel.filmCalibration.risk(relativeEV: value)
-        return HStack(spacing: 3) {
-            if risk != .safe {
-                Image(systemName: risk == .highlight ? "arrow.up" : "arrow.down")
-                    .foregroundStyle(risk == .highlight ? Color.orange : .cyan)
+    private func badge(_ cell: ZoneMap.Cell) -> some View {
+        let risk = calibration.risk(relativeEV: cell.offset)
+        let marked = map.selected == cell.id || cell.id == map.low || cell.id == map.high
+        return VStack(spacing: 0) {
+            HStack(spacing: 2) {
+                Text(map.title(cell))
+                if cell.clipped { Image(systemName: "exclamationmark.triangle.fill") }
             }
-            Text(String(format: "%+.1f", abs(value) < 0.05 ? 0 : value))
-            if clipped { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(marked ? map.tint(cell) : MeterStyle.paper.opacity(0.8))
+            Text(String(format: "%+.1f", abs(cell.offset) < 0.05 ? 0 : cell.offset))
+                .font(.system(size: 13, weight: .medium).monospacedDigit())
+                .foregroundStyle(risk == .shadow ? MeterStyle.shadow : MeterStyle.paper)
         }
-        .font(.caption.monospacedDigit().weight(.semibold))
-        .foregroundStyle(locked ? Color.yellow : .white)
         .lineLimit(1)
-        .minimumScaleFactor(0.65)
         .padding(.horizontal, 5)
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
         .background {
             if risk == .highlight {
                 Canvas { context, size in
@@ -64,15 +88,17 @@ struct ZoneMeteringOverlay: View {
                         stripes.move(to: CGPoint(x: x, y: size.height))
                         stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
                     }
-                    context.stroke(stripes, with: .color(.orange.opacity(0.5)), lineWidth: 3)
-                }
-                .background(.black)
-                .clipShape(Capsule())
+                    context.stroke(stripes, with: .color(MeterStyle.amber.opacity(0.4)), lineWidth: 3)
+                }.background(.black)
             } else {
-                Capsule().fill(.black.opacity(0.68))
+                Color.black.opacity(marked ? 0.84 : 0.54)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityValue(String(format: "%+.1f EV", value) + (clipped ? "，预览截断" : ""))
+        .clipShape(RoundedRectangle(cornerRadius: MeterStyle.corner))
+        .overlay {
+            if marked {
+                RoundedRectangle(cornerRadius: MeterStyle.corner).strokeBorder(map.tint(cell), lineWidth: 1)
+            }
+        }
     }
 }

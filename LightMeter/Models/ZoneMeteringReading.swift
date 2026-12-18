@@ -124,3 +124,44 @@ final class ZoneFrame: @unchecked Sendable {
             .concatenating(CGAffineTransform(scaleX: size.width, y: size.height))
     }
 }
+
+/// Shared by the viewfinder and scale. Letters identify rows, numbers identify columns.
+struct ZoneMap {
+    struct Cell: Identifiable {
+        let id: Int
+        let coordinate: String
+        let offset: Double
+        let clipped: Bool
+        var position: Double { min(10, max(0, 5 + offset)) }
+    }
+
+    let cells: [Cell]
+    let low: Int?
+    let high: Int?
+    let selected: Int?
+
+    init(divisions: Int, offsets: [Double], clipped: [Bool], selected: Int?) {
+        guard (3...5).contains(divisions), offsets.count == divisions * divisions,
+              clipped.count == offsets.count, offsets.allSatisfy(\.isFinite) else {
+            cells = []; low = nil; high = nil; self.selected = nil
+            return
+        }
+        let rows = ["A", "B", "C", "D", "E"]
+        cells = offsets.indices.map { index in
+            Cell(id: index, coordinate: rows[index / divisions] + String(index % divisions + 1),
+                 offset: offsets[index], clipped: clipped[index])
+        }
+        self.selected = selected.flatMap { offsets.indices.contains($0) ? $0 : nil }
+        let minimum = offsets.min()!, maximum = offsets.max()!
+        // Equal readings at the displayed precision have no meaningful extremes.
+        let hasRange = (minimum * 10).rounded() != (maximum * 10).rounded()
+        low = hasRange ? offsets.firstIndex(of: minimum) : nil
+        high = hasRange ? offsets.firstIndex(of: maximum) : nil
+    }
+
+    var markers: [Cell] {
+        if let selected { return [cells[selected]] }
+        if let low, let high { return [cells[low], cells[high]] }
+        return []
+    }
+}

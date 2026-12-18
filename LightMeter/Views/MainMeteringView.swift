@@ -42,7 +42,22 @@ struct MainMeteringView: View {
     @AppStorage("lens.mm") private var focalLength = 50
     @AppStorage("lens.circle") private var circle = 0.03
 
-    var body: some View {
+    @State private var selectedZone: Int?
+    @Environment(\.verticalSizeClass) private var verticalSize
+    private var compact: Bool { verticalSize == .compact }
+
+    private var zoneMap: ZoneMap? {
+        guard viewModel.mode == .zones else { return nil }
+        let points = viewModel.meteringPoints
+        let live = cameraManager.zoneReading
+        return ZoneMap(divisions: viewModel.zoneDivisions,
+                       offsets: points.isEmpty ? live.map(viewModel.liveZoneOffsets) ?? []
+                           : points.map { ($0.zonePosition ?? 5) - 5 },
+                       clipped: points.isEmpty ? live?.cells.map(\.isClipped) ?? [] : points.map(\.isClipped),
+                       selected: selectedZone)
+    }
+
+    private var viewfinder: some View {
         VStack(spacing: 0) {
             TopToolbar(currentFilm: viewModel.selectedFilm,
                        calibration: viewModel.filmCalibration,
@@ -92,14 +107,17 @@ struct MainMeteringView: View {
             )
             .frame(maxHeight: .infinity)
             .overlay {
-                if viewModel.mode == .zones {
-                    ZoneMeteringOverlay(viewModel: viewModel, reading: cameraManager.zoneReading)
-                        .allowsHitTesting(false)
+                if let map = zoneMap, cameraManager.error == nil {
+                    ZoneMeteringOverlay(divisions: viewModel.zoneDivisions, map: map,
+                                        calibration: viewModel.filmCalibration) { index in
+                        selectedZone = selectedZone == index ? nil : index
+                        expandedControl = nil
+                    }
                 }
             }
             .onAppear { updateAssist() }
             .onChange(of: needsZoneReading) { _ in updateZoneSampling() }
-            .onChange(of: viewModel.zoneDivisions) { _ in updateZoneSampling() }
+            .onChange(of: viewModel.zoneDivisions) { _ in selectedZone = nil; updateZoneSampling() }
             .onAppear { updateZoneSampling() }
             .onChange(of: assistMode) { _ in updateAssist() }
             .onChange(of: viewModel.previewCompensation) { _ in updateAssist() }
@@ -107,7 +125,7 @@ struct MainMeteringView: View {
             .onChange(of: isMeteringMode) { _ in updateAssist() }
             .overlay(alignment: .topLeading) {
                 if isMeteringMode && expandedControl != .film && !cameraManager.isMetering && cameraManager.meteringMessage == nil {
-                    assistButton.padding(12)
+                    assistButton.padding(8)
                 }
             }
             .overlay(alignment: .top) {
@@ -119,16 +137,12 @@ struct MainMeteringView: View {
                         expandedControl = nil
                     }
                     .padding(.top, 6)
-                    .background(.black)
+                    .background(MeterStyle.body)
                 }
             }
             .overlay(alignment: .bottomLeading) {
                 if isMeteringMode {
                     HStack(spacing: 2) {
-                        Button { showSettings = true } label: {
-                            Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("胶卷与器材")
                         if needsZoneReading {
                             Button(action: viewModel.cycleZoneDensity) {
                                 Text("\(viewModel.zoneCount) 区")
@@ -153,8 +167,8 @@ struct MainMeteringView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .background(.black.opacity(0.74), in: Capsule())
-                    .padding(12)
+                    .background(MeterStyle.glass, in: Capsule())
+                    .padding(8)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -165,8 +179,8 @@ struct MainMeteringView: View {
                         methodButton(.zones, label: "分区测光", symbol: "square.grid.3x3.fill")
                     }
                     .padding(2)
-                    .background(.black.opacity(0.74), in: Capsule())
-                    .padding(12)
+                    .background(MeterStyle.glass, in: Capsule())
+                    .padding(8)
                 }
             }
             .task {
@@ -180,18 +194,52 @@ struct MainMeteringView: View {
                 cameraManager.stopSession()
             }
 
-            Picker("取景模式", selection: $viewModel.showRangefinder) {
-                Text("测光").tag(false)
-                Text("测距").tag(true)
+        }
+    }
+
+    private func tab(_ title: String, distance: Bool) -> some View {
+        let active = distance == viewModel.showRangefinder
+        return Button { viewModel.showRangefinder = distance } label: {
+            Text(title)
+                .font(.subheadline.weight(active ? .semibold : .regular))
+                .frame(minWidth: MeterStyle.target, minHeight: MeterStyle.target)
+                .foregroundStyle(active ? MeterStyle.paper : MeterStyle.secondary)
+                .overlay(alignment: .bottom) {
+                    if active { Rectangle().fill(MeterStyle.amber).frame(width: 16, height: 2) }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private var controls: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: MeterStyle.gap) {
+                tab("测光", distance: false)
+                tab("测距", distance: true)
+                Spacer()
+                if let map = zoneMap, let index = map.selected {
+                    let cell = map.cells[index]
+                    Button { selectedZone = nil } label: {
+                        Text(map.title(cell) + String(format: "  %+.1f EV  ×", cell.offset))
+                            .font(MeterStyle.label.monospacedDigit())
+                            .foregroundStyle(map.tint(cell))
+                            .frame(minHeight: MeterStyle.target)
+                    }
+                    .accessibilityHint("取消区域定位")
+                }
+                Button { showSettings = true } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .foregroundStyle(MeterStyle.paper)
+                        .frame(width: MeterStyle.target, height: MeterStyle.target)
+                }.accessibilityLabel("胶卷与器材")
             }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 290)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
             .onChange(of: viewModel.mode) { _ in
                 expandedControl = nil
+                selectedZone = nil
                 cameraManager.cancelMetering()
             }
-
             if isMeteringMode {
                 meteringControls
             } else {
@@ -206,6 +254,16 @@ struct MainMeteringView: View {
                 }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    var body: some View {
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        layout {
+            viewfinder
+            controls.frame(maxWidth: compact ? 342 : .infinity)
+        }
+        .foregroundStyle(MeterStyle.paper)
         .background(MeterStyle.body.ignoresSafeArea())
         .tint(MeterStyle.amber)
         .task { await history.load() }
@@ -264,7 +322,7 @@ struct MainMeteringView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "circle.lefthalf.filled")
-                    .foregroundStyle(assistMode == .off ? Color.white : .yellow)
+                    .foregroundStyle(assistMode == .off ? MeterStyle.paper : MeterStyle.amber)
                 switch assistMode {
                 case .off: Text("曝光辅助")
                 case .warnings: Text("蓝 ≤5% · 斜纹 ≥95%")
@@ -285,7 +343,7 @@ struct MainMeteringView: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(.black.opacity(0.74), in: Capsule())
+            .background(MeterStyle.glass, in: Capsule())
             .frame(minHeight: 44, alignment: .top)
             .contentShape(Rectangle())
         }
@@ -309,9 +367,9 @@ struct MainMeteringView: View {
                 Image(systemName: symbol)
                     .font(.system(size: method == .spot ? 6 : 11, weight: .medium))
             }
-            .foregroundStyle(selected ? Color.yellow : .white)
+            .foregroundStyle(selected ? MeterStyle.amber : MeterStyle.paper)
             .frame(width: 44, height: 44)
-            .background(.white.opacity(selected ? 0.15 : 0), in: Capsule())
+            .background(MeterStyle.paper.opacity(selected ? 0.10 : 0), in: Capsule())
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -325,10 +383,13 @@ struct MainMeteringView: View {
                 if history.saving {
                     Text("正在保存到本机…")
                 } else if let warning = viewModel.exposureWarning {
-                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(MeterStyle.amber)
                 } else if viewModel.activeMethod == .zones {
-                    if !viewModel.meteringPoints.isEmpty {
-                        Text("\(viewModel.zoneCount) 区读数已锁定 · 数字为相对中灰的 EV")
+                    if let map = zoneMap, let selected = map.selected {
+                        let cell = map.cells[selected]
+                        Text(String(format: "%@ · 位置 %.1f 区 · 再点取消", cell.coordinate, 5 + cell.offset))
+                    } else if !viewModel.meteringPoints.isEmpty {
+                        Text("\(viewModel.zoneCount) 区已锁定 · ↓ 最暗　↑ 最亮 · 点格定位")
                     } else if cameraManager.zoneReading?.isStable == true {
                         Text("\(viewModel.zoneCount) 区估算 · " + (savePhoto ? "锁定并保存原色照片" : "仅锁定读数与画面"))
                     } else {
@@ -346,7 +407,10 @@ struct MainMeteringView: View {
                     Text("滑动分区尺补偿 · 双击归零")
                 }
             }
-            .font(.caption).foregroundStyle(.secondary).frame(height: 18)
+            .font(MeterStyle.label).foregroundStyle(MeterStyle.secondary)
+            .lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, MeterStyle.gap)
+            .frame(height: compact ? 20 : 28)
             ZStack {
                 if expandedControl == .aperture {
                     ExposureDial(values: viewModel.apertures, selection: viewModel.lockedAperture,
@@ -365,6 +429,9 @@ struct MainMeteringView: View {
                         minZone: viewModel.filmCalibration.minZone,
                         maxZone: viewModel.filmCalibration.maxZone,
                         meteringPoints: viewModel.meteringPoints,
+                        map: zoneMap,
+                        compensation: viewModel.previewCompensation,
+                        step: viewModel.fullStops ? 1 : 1.0 / 3,
                         onShutterOffsetChange: { offset in
                             viewModel.updateShutterDragOffset(offset)
                         },
@@ -377,12 +444,12 @@ struct MainMeteringView: View {
                     .transition(.opacity)
                 }
             }
-            .frame(minHeight: 80)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: expandedControl)
+            .frame(height: zoneMap == nil ? 60 : 78)
+            .animation(reduceMotion ? nil : MeterStyle.settle, value: expandedControl)
             ExposureInfoView(viewModel: viewModel, onApertureTap: { toggle(.aperture) },
                              onShutterTap: { toggle(.shutter) })
             actionBar
-                .frame(height: 68)
+                .frame(height: compact ? 62 : 68)
                 .padding(.horizontal, 18)
         }
     }
@@ -429,7 +496,7 @@ struct MainMeteringView: View {
                         }
                     } label: {
                         Circle().fill(cameraManager.isMetering || spotStill != nil ? MeterStyle.amber : MeterStyle.paper)
-                            .padding(5).overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            .padding(5).overlay(Circle().strokeBorder(MeterStyle.paper, lineWidth: 1.5))
                             .frame(width: 60, height: 60)
                     }
                     .overlay {
@@ -475,13 +542,14 @@ struct MainMeteringView: View {
                     if savePhoto { saveReading(still: capture) }
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 } else {
+                    selectedZone = nil
                     zoneStill = nil
                     savedIDs[.zones] = nil
                     viewModel.unlockZones()
                 }
             } label: {
                 Image(systemName: needsZoneReading ? "lock.open" : "lock.fill")
-                    .foregroundStyle(needsZoneReading ? Color.white : .yellow)
+                    .foregroundStyle(needsZoneReading ? MeterStyle.paper : MeterStyle.amber)
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.12), in: Circle())
             }
@@ -502,6 +570,7 @@ struct MainMeteringView: View {
     }
 
     private func clearScene() {
+        selectedZone = nil
         spotStill = nil
         zoneStill = nil
         savedIDs.removeAll()

@@ -1,168 +1,115 @@
 import SwiftUI
 
-// MARK: - Zone Scale View
-
-/// 向右拖动增加曝光，双击复位。
-/// 宽容度框宽度固定，仅作为参考显示
+/// The horizontal scale represents stops relative to middle gray (V).
 struct ZoneScaleView: View {
-
-    // MARK: - Properties
-
-    /// 宽容度最小 Zone（仅用于显示高亮框位置）
     let minZone: Double
-
-    /// 宽容度最大 Zone（仅用于显示高亮框位置）
     let maxZone: Double
-
-    /// 测光点数组
     let meteringPoints: [MeteringPoint]
+    let map: ZoneMap?
+    let compensation: Double
+    let step: Double
+    var onShutterOffsetChange: (Double) -> Void
+    var onShutterOffsetEnd: (Double) -> Void
+    var onReset: () -> Void
 
-    /// 快门偏移变化回调（拖动中）
-    var onShutterOffsetChange: ((Double) -> Void)?
+    private let labels = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
-    /// 快门偏移结束回调（拖动结束）
-    var onShutterOffsetEnd: ((Double) -> Void)?
-
-    /// 渐变条高度
-    var onReset: (() -> Void)?
-    var gradientHeight: CGFloat = 32
-
-    /// Zone 标签
-    private let zoneLabels = ["0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
-
-    /// 11个 Zone 的颜色（从黑到白）
-    private let zoneColors: [Color] = [
-        Color(hex: "#000000")!, // Zone 0: 纯黑
-        Color(hex: "#1A1A1A")!, // Zone I
-        Color(hex: "#333333")!, // Zone II
-        Color(hex: "#4D4D4D")!, // Zone III
-        Color(hex: "#666666")!, // Zone IV
-        Color(hex: "#808080")!, // Zone V: 中灰
-        Color(hex: "#999999")!, // Zone VI
-        Color(hex: "#B3B3B3")!, // Zone VII
-        Color(hex: "#CCCCCC")!, // Zone VIII
-        Color(hex: "#E6E6E6")!, // Zone IX
-        Color(hex: "#FFFFFF")!  // Zone X: 纯白
-    ]
-
-    // MARK: - State
-
-    /// 是否正在拖动
-    @State private var isDragging: Bool = false
-
-    // MARK: - Body
+    private var markerDescription: String {
+        guard let map else { return "" }
+        return map.markers.map { "，" + map.scaleTitle($0) + String(format: " %+.1f EV", $0.offset) }.joined()
+    }
 
     var body: some View {
-        VStack(spacing: 8) {
-            // Zone 标签行
-            zoneLabelsRow
-
-            // 渐变条容器（包含宽容度框和测光点）
-            gradientBarContainer
-        }
-        .padding(.vertical, 12)
-        .background(Color.black)
-    }
-
-    // MARK: - Subviews
-
-    /// Zone 标签行
-    private var zoneLabelsRow: some View {
-        GeometryReader { geometry in
-            let zoneWidth = geometry.size.width / 11
-
-            HStack(spacing: 0) {
-                ForEach(0..<11, id: \.self) { index in
-                    Text(zoneLabels[index])
-                        .font(.system(size: 10, weight: index == 5 ? .semibold : .regular))
-                        .foregroundColor(index == 5 ? .white : Color(hex: "#8E8E93"))
-                        .frame(width: zoneWidth)
+        GeometryReader { proxy in
+            let unit = proxy.size.width / 11
+            let top: CGFloat = map == nil ? 0 : 20
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    let pitch = size.width / 11
+                    func x(_ zone: Double) -> CGFloat { (CGFloat(zone) + 0.5) * pitch }
+                    // A fine bracket marks the stock's usable range, including third stops.
+                    var bracket = Path()
+                    bracket.move(to: CGPoint(x: x(minZone), y: 7))
+                    bracket.addLine(to: CGPoint(x: x(minZone), y: 4))
+                    bracket.addLine(to: CGPoint(x: x(maxZone), y: 4))
+                    bracket.addLine(to: CGPoint(x: x(maxZone), y: 7))
+                    context.stroke(bracket, with: .color(MeterStyle.amber.opacity(0.75)), lineWidth: 1)
+                    for i in 0...30 {
+                        let major = i.isMultiple(of: 3)
+                        let height: CGFloat = major ? 14 : 6
+                        let mark = CGRect(x: x(Double(i) / 3) - 0.5, y: 29 - height, width: 1, height: height)
+                        context.fill(Path(mark), with: .color(major ? MeterStyle.paper : MeterStyle.secondary.opacity(0.6)))
+                    }
+                    if let map {
+                        for cell in map.cells {
+                            let dot = CGRect(x: x(cell.position) - 2, y: 9, width: 4, height: 4)
+                            context.fill(Path(ellipseIn: dot), with: .color(MeterStyle.paper.opacity(0.45)))
+                        }
+                        for cell in map.markers {
+                            let pin = CGRect(x: x(cell.position) - 1.5, y: 7, width: 3, height: 23)
+                            context.fill(Path(pin), with: .color(map.tint(cell)))
+                        }
+                        return
+                    }
+                    let pointer = CGRect(x: x(min(10, max(0, 5 + compensation))) - 1, y: 9, width: 2, height: 21)
+                    context.fill(Path(pointer), with: .color(MeterStyle.amber))
+                    for point in meteringPoints {
+                        let zone = point.zonePosition ?? Double(point.zone)
+                        let rect = CGRect(x: x(min(10, max(0, zone))) - 4, y: 8, width: 8, height: 8)
+                        let marker = Path(ellipseIn: rect)
+                        let color = meteringPoints.count > 5 ? MeterStyle.paper : point.swiftColor
+                        context.fill(marker, with: .color(color))
+                        context.stroke(marker, with: .color(MeterStyle.body), lineWidth: 1)
+                    }
                 }
-            }
-        }
-        .frame(height: 16)
-    }
-
-    /// 渐变条容器
-    private var gradientBarContainer: some View {
-        GeometryReader { geometry in
-            let totalWidth = geometry.size.width
-            let zoneWidth = totalWidth / 11
-
-            ZStack {
-                // 渐变背景
-                gradientBackground
-
-                // 宽容度标记（固定位置，仅作为参考）
-                dynamicRangeMarker(zoneWidth: zoneWidth)
-
-                // 测光点标记（随快门偏移移动）
-                meteringPointMarkers(zoneWidth: zoneWidth)
-
+                .offset(y: top)
+                if let map {
+                    ForEach(map.markers) { cell in
+                        let target = unit * (CGFloat(cell.position) + 0.5)
+                        let other = map.markers.last.map { unit * (CGFloat($0.position) + 0.5) } ?? target
+                        let left = map.markers.first.map { unit * (CGFloat($0.position) + 0.5) } ?? target
+                        let mid = min(proxy.size.width - 74, max(74, (left + other) / 2))
+                        let paired = map.markers.count == 2
+                        let center = paired && cell.id == map.low ? min(mid - 36, target)
+                            : paired ? max(mid + 36, target) : target
+                        let labelX = max(36, min(proxy.size.width - 36, center))
+                        Path { path in
+                            path.move(to: CGPoint(x: labelX, y: 16))
+                            path.addLine(to: CGPoint(x: target, y: 27))
+                        }.stroke(map.tint(cell), lineWidth: 1)
+                        Text(map.scaleTitle(cell))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(map.tint(cell))
+                            .position(x: labelX, y: 8)
+                    }
+                }
+                HStack(spacing: 0) {
+                    ForEach(labels.indices, id: \.self) { i in
+                        Text(labels[i])
+                            .font(.system(size: 11, weight: i == 5 ? .semibold : .regular))
+                            .foregroundStyle(i == 5 ? MeterStyle.paper : MeterStyle.secondary)
+                            .frame(width: unit)
+                    }
+                }
+                .padding(.top, 35 + top)
             }
             .contentShape(Rectangle())
-            .gesture(DragGesture().onChanged { value in
-                isDragging = true
-                onShutterOffsetChange?(-value.translation.width / zoneWidth)
-            }.onEnded { value in
-                isDragging = false
-                onShutterOffsetEnd?(-value.translation.width / zoneWidth)
-            })
-            .onTapGesture(count: 2) { onReset?() }
+            .gesture(DragGesture(minimumDistance: 4)
+                .onChanged { onShutterOffsetChange(-$0.translation.width / max(unit, 1)) }
+                .onEnded { onShutterOffsetEnd(-$0.translation.width / max(unit, 1)) })
+            .onTapGesture(count: 2, perform: onReset)
         }
-        .frame(height: gradientHeight)
-    }
-
-    /// 渐变背景
-    private var gradientBackground: some View {
-        LinearGradient(
-            gradient: Gradient(colors: zoneColors),
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-        .cornerRadius(4)
-    }
-
-    /// 宽容度标记（固定位置，仅作为参考）
-    private func dynamicRangeMarker(zoneWidth: CGFloat) -> some View {
-        let rangeWidth = CGFloat(maxZone - minZone + 1) * zoneWidth
-        let baseXOffset = CGFloat(minZone) * zoneWidth
-
-        return Rectangle()
-            .fill(Color(hex: "#007AFF")!.opacity(0.15))
-            .overlay(
-                Rectangle()
-                    .stroke(Color(hex: "#007AFF")!, lineWidth: isDragging ? 2 : 1)
-            )
-            .frame(width: rangeWidth, height: gradientHeight - 4)
-            .position(x: baseXOffset + rangeWidth / 2, y: gradientHeight / 2)
-            .cornerRadius(4)
-
-    }
-
-    /// 测光点标记（随快门偏移移动）
-    private func meteringPointMarkers(zoneWidth: CGFloat) -> some View {
-        // The view model already includes exposure compensation and shutter offset.
-        // Keep fractional Zone positions; clamp only their on-screen placement.
-        ForEach(Array(meteringPoints.enumerated()), id: \.element.id) { index, point in
-            let zone = min(10, max(0, point.zonePosition ?? Double(point.zone)))
-            meteringPointCircle(point: point, index: index, count: meteringPoints.count)
-                .position(x: CGFloat(zone) * zoneWidth + zoneWidth / 2, y: gradientHeight / 2)
+        .frame(height: map == nil ? 54 : 74)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("分区尺，曝光补偿")
+        .accessibilityValue(String(format: "%+.1f EV，胶片范围 %.1f 到 %.1f 区", compensation, minZone, maxZone) + markerDescription)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: onShutterOffsetEnd(-step)
+            case .decrement: onShutterOffsetEnd(step)
+            @unknown default: break
+            }
         }
-    }
-
-    /// 测光点圆圈
-    private func meteringPointCircle(point: MeteringPoint, index: Int, count: Int) -> some View {
-        Circle()
-            .fill(Color(hex: point.color) ?? .blue)
-            .frame(width: 16, height: 16)
-            .overlay(
-                Circle()
-                    .stroke(Color.black, lineWidth: 1)
-            )
-            .opacity(isDragging ? 0.8 : 1.0)
-            .scaleEffect(isDragging ? 1.1 : 1.0)
-            .animation(.easeInOut(duration: 0.1), value: isDragging)
-            .zIndex(Double(count - index))
+        .accessibilityAction(named: "归零", onReset)
     }
 }

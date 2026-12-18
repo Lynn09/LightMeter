@@ -54,6 +54,23 @@ enum ZoneMeteringTests {
             precondition(abs(corner.x) < 0.001 && abs(corner.y) < 0.001)
         }
         precondition(frozen.reading == portrait)
+        for n in 3...5 {
+            var offsets = Array(repeating: 0.0, count: n * n)
+            let flags = Array(repeating: false, count: n * n)
+            let flat = ZoneMap(divisions: n, offsets: offsets, clipped: flags, selected: nil)
+            precondition(flat.markers.isEmpty && flat.cells.count == n * n)
+            offsets[0] = 5.2
+            offsets[n * n - 1] = -6
+            let extremes = ZoneMap(divisions: n, offsets: offsets, clipped: flags, selected: nil)
+            precondition(extremes.markers.map(\.coordinate) == [["C3","D4","E5"][n-3], "A1"])
+            precondition(extremes.markers.map(\.position) == [0,10])
+            offsets[n+1] = 1.25
+            let focused = ZoneMap(divisions: n, offsets: offsets, clipped: flags, selected: n+1)
+            precondition(focused.markers.count == 1 && focused.markers[0].coordinate == "B2")
+            precondition(focused.markers[0].position == 6.25)
+            let stale = ZoneMap(divisions: n, offsets: [], clipped: flags, selected: 24)
+            precondition(stale.selected == nil && stale.markers.isEmpty)
+        }
         print("ZoneMeteringTests passed")
     }
 }

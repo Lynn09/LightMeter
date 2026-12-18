@@ -1,15 +1,17 @@
 import SwiftUI
 
-struct ApertureSelectorView: View {
-    let selectedAperture: Double?
-    let onApertureSelected: (Double?) -> Void
+struct ExposureDial: View {
+    let values: [Double]
+    let selection: Double?
+    let format: (Double) -> String
+    let onSelect: (Double?) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var translation: CGFloat = 0
-    @ScaledMetric(relativeTo: .subheadline) private var step: CGFloat = 60
+    @ScaledMetric(relativeTo: .subheadline) private var step: CGFloat = 74
 
-    private static let stops: [Double?] = [nil] + ExposureCalculator.standardApertures
-    private var selectedIndex: Int { Self.stops.firstIndex(of: selectedAperture) ?? 0 }
+    private var stops: [Double?] { [nil] + values }
+    private var selectedIndex: Int { stops.firstIndex(of: selection) ?? 0 }
 
     var body: some View {
         GeometryReader { geometry in
@@ -23,12 +25,12 @@ struct ApertureSelectorView: View {
                     .accessibilityHidden(true)
 
                 HStack(spacing: 0) {
-                    ForEach(Self.stops.indices, id: \.self) { index in
+                    ForEach(stops.indices, id: \.self) { index in
                         let centered = index == Int(position.rounded())
                         Button {
                             select(index)
                         } label: {
-                            Text(Self.stops[index].map(ExposureCalculator.formatAperture) ?? "自动")
+                            Text(stops[index].map(format) ?? "自动")
                                 .font(.subheadline.weight(centered ? .bold : .medium).monospacedDigit())
                                 .foregroundStyle(centered ? Color.yellow : .white)
                                 .frame(width: step, height: 48)
@@ -68,12 +70,12 @@ struct ApertureSelectorView: View {
     }
 
     private func indexPosition(for translation: CGFloat) -> CGFloat {
-        min(CGFloat(Self.stops.count - 1), max(0, CGFloat(selectedIndex) - translation / step))
+        min(CGFloat(stops.count - 1), max(0, CGFloat(selectedIndex) - translation / step))
     }
 
     private func select(_ index: Int) {
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-            onApertureSelected(Self.stops[index])
+            onSelect(stops[index])
         }
     }
 }

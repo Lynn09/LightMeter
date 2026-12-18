@@ -2,8 +2,7 @@ import SwiftUI
 
 // MARK: - Zone Scale View
 
-/// 11区梯度条视图 - 快门控制版本
-/// 拖动宽容度框调整快门速度，而非移动宽容度范围
+/// 向右拖动增加曝光，双击复位。
 /// 宽容度框宽度固定，仅作为参考显示
 struct ZoneScaleView: View {
 
@@ -18,13 +17,6 @@ struct ZoneScaleView: View {
     /// 测光点数组
     let meteringPoints: [MeteringPoint]
 
-    /// 当前快门偏移量（Zone单位）
-    /// 正数 = 提高快门，负数 = 降低快门
-    var shutterSpeedOffset: Double = 0
-
-    /// 拖动过程中的临时偏移
-    var dragOffset: Double = 0
-
     /// 快门偏移变化回调（拖动中）
     var onShutterOffsetChange: ((Double) -> Void)?
 
@@ -32,6 +24,7 @@ struct ZoneScaleView: View {
     var onShutterOffsetEnd: ((Double) -> Void)?
 
     /// 渐变条高度
+    var onReset: (() -> Void)?
     var gradientHeight: CGFloat = 32
 
     /// Zone 标签
@@ -106,9 +99,16 @@ struct ZoneScaleView: View {
                 // 测光点标记（随快门偏移移动）
                 meteringPointMarkers(zoneWidth: zoneWidth)
 
-                // 拖动指示器
-                dragIndicator(zoneWidth: zoneWidth)
             }
+            .contentShape(Rectangle())
+            .gesture(DragGesture().onChanged { value in
+                isDragging = true
+                onShutterOffsetChange?(-value.translation.width / zoneWidth)
+            }.onEnded { value in
+                isDragging = false
+                onShutterOffsetEnd?(-value.translation.width / zoneWidth)
+            })
+            .onTapGesture(count: 2) { onReset?() }
         }
         .frame(height: gradientHeight)
     }
@@ -137,26 +137,7 @@ struct ZoneScaleView: View {
             .frame(width: rangeWidth, height: gradientHeight - 4)
             .position(x: baseXOffset + rangeWidth / 2, y: gradientHeight / 2)
             .cornerRadius(4)
-            // 拖动手势 - 用于调整快门
-            .gesture(
-                DragGesture()
-                    .onChanged { value in
-                        let zoneOffset = value.translation.width / zoneWidth
-                        if !isDragging {
-                            isDragging = true
-                        }
-                        onShutterOffsetChange?(zoneOffset)
-                    }
-                    .onEnded { value in
-                        let zoneOffset = value.translation.width / zoneWidth
-                        isDragging = false
-                        onShutterOffsetEnd?(zoneOffset)
-                    }
-            )
-            .onTapGesture(count: 2) {
-                // 双击重置
-                onShutterOffsetEnd?(0)
-            }
+
     }
 
     /// 测光点标记（随快门偏移移动）
@@ -184,90 +165,4 @@ struct ZoneScaleView: View {
             .animation(.easeInOut(duration: 0.1), value: isDragging)
             .zIndex(Double(count - index))
     }
-
-    /// 拖动指示器（显示当前偏移量）
-    private func dragIndicator(zoneWidth: CGFloat) -> some View {
-        let totalOffset = shutterSpeedOffset + dragOffset
-        let centerX = CGFloat(5 - totalOffset) * zoneWidth + zoneWidth / 2
-
-        return Group {
-            if isDragging || abs(shutterSpeedOffset) > 0.01 {
-                VStack(spacing: 2) {
-                    // 指示三角形
-                    Image(systemName: "triangle.fill")
-                        .font(.system(size: 8))
-                        .foregroundColor(isDragging ? .green : .white)
-                        .rotationEffect(.degrees(180))
-
-                    // 偏移数值
-                    Text(offsetDisplayText)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(isDragging ? .green : .white)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(isDragging ? Color.green.opacity(0.3) : Color.white.opacity(0.2))
-                        )
-                }
-                .position(x: centerX, y: -20)
-            }
-        }
-    }
-
-    /// 偏移显示文本
-    private var offsetDisplayText: String {
-        let totalOffset = shutterSpeedOffset + dragOffset
-        let sign = totalOffset > 0 ? "+" : ""
-        return "\(sign)\(String(format: "%.1f", totalOffset)) EV"
-    }
-}
-
-// MARK: - Preview
-
-#Preview("Zone Scale View - Shutter Control") {
-    VStack(spacing: 20) {
-        // Velvia 50，无偏移
-        ZoneScaleView(
-            minZone: 4,
-            maxZone: 8,
-            meteringPoints: [
-                MeteringPoint(x: 100, y: 100, color: "#34C759", zone: 4, ev: 11.5),
-                MeteringPoint(x: 200, y: 200, color: "#FF9500", zone: 7, ev: 14.5)
-            ],
-            shutterSpeedOffset: 0,
-            onShutterOffsetChange: { offset in
-                print("Drag offset: \(offset)")
-            },
-            onShutterOffsetEnd: { offset in
-                print("End with offset: \(offset)")
-            }
-        )
-        .frame(height: 80)
-        .padding(.horizontal)
-
-        // Velvia 50，+2 EV快门偏移（测光点向左移动）
-        ZoneScaleView(
-            minZone: 4,
-            maxZone: 8,
-            meteringPoints: [
-                MeteringPoint(x: 100, y: 100, color: "#34C759", zone: 4, ev: 11.5),
-                MeteringPoint(x: 200, y: 200, color: "#FF9500", zone: 7, ev: 14.5)
-            ],
-            shutterSpeedOffset: 2,  // +2 EV = 提高2档快门
-            onShutterOffsetChange: nil,
-            onShutterOffsetEnd: nil
-        )
-        .frame(height: 80)
-        .padding(.horizontal)
-
-        Text("+2 EV 快门偏移，测光点向左移动2档")
-            .font(.caption)
-            .foregroundColor(.secondary)
-
-        Spacer()
-    }
-    .padding(.vertical)
-    .background(Color.black)
-    .preferredColorScheme(.dark)
 }

@@ -3,8 +3,138 @@ import Combine
 
 enum ViewfinderMode { case spot, metering, rangefinder }
 
+enum ExposureStrategy: String, CaseIterable {
+    case average = "平均"
+    case balanced = "平衡"
+    case highlights = "保护高光"
+    case shadows = "保留暗部"
+}
+
+struct FrameRecord: Codable, Identifiable {
+    let id: UUID
+    let date: Date
+    let roll: Int
+    let number: Int
+    let film: String
+    let ei: Int
+    let focalLength: Int
+    let aperture: Double
+    let shutter: Double
+    let ev: Double
+    let adjustment: Double
+    let distance: Double?
+}
+
 @MainActor
 class MeteringViewModel: ObservableObject {
+    private let defaults: UserDefaults?
+    @Published private(set) var records: [FrameRecord] = []
+    @Published private(set) var roll = 1
+    var frameCount: Int { records.last(where: { $0.roll == roll })?.number ?? 0 }
+
+    func recordFrame(distance: Double?, focalLength: Int) {
+        guard currentExposure.ev.isFinite else { return }
+        let point = selectedPoint?.exposureParams
+        let record = FrameRecord(id: UUID(), date: Date(), roll: roll, number: frameCount + 1,
+                                 film: selectedFilm.name, ei: effectiveISO, focalLength: focalLength,
+                                 aperture: point?.aperture ?? currentExposure.aperture,
+                                 shutter: point?.shutterSpeed ?? currentExposure.shutterSpeed,
+                                 ev: point?.ev ?? currentExposure.ev, adjustment: currentExposure.adjustment,
+                                 distance: distance)
+        records.append(record)
+        if let data = try? JSONEncoder().encode(records) { defaults?.set(data, forKey: "meter.records") }
+    }
+
+    func startRoll() {
+        if frameCount > 0 { roll += 1 }
+        defaults?.set(roll, forKey: "meter.roll")
+        newFrame()
+    }
+
+    func newFrame() {
+        inactivePoints.removeAll()
+        inactiveSelection = nil
+        selectedPointId = nil
+        meteringPoints.removeAll()
+        clearShutterAdjustment()
+        resetToAutoExposure()
+    }
+
+    @Published private(set) var lockedShutter: Double?
+    @Published private(set) var effectiveISO = FilmPreset.provia100F.iso
+    @Published private(set) var fullStops = false
+    @Published var strategy: ExposureStrategy = .average {
+        didSet { updateExposureParameters() }
+    }
+    var apertures: [Double] { fullStops ? ExposureCalculator.fullApertures : ExposureCalculator.standardApertures }
+    var shutters: [Double] { fullStops ? ExposureCalculator.fullShutters : ExposureCalculator.standardShutterSpeeds }
+
+    init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        guard let defaults else { return }
+        if let film = FilmPreset.allPresets.first(where: { $0.packagingImageName == defaults.string(forKey: "meter.film") }) {
+            selectedFilm = film
+        }
+        if let data = defaults.data(forKey: "meter.records"),
+           let saved = try? JSONDecoder().decode([FrameRecord].self, from: data) {
+            records = saved
+        }
+        roll = max(1, defaults.integer(forKey: "meter.roll"), records.last?.roll ?? 1)
+        let ei = defaults.integer(forKey: "meter.ei")
+        effectiveISO = (1...25600).contains(ei) ? ei : selectedFilm.iso
+        fullStops = defaults.bool(forKey: "meter.wholeStops")
+        let aperture = defaults.double(forKey: "meter.aperture")
+        let time = defaults.double(forKey: "meter.shutter")
+        if apertures.contains(aperture) { lockedAperture = aperture }
+        else if shutters.contains(time) { lockedShutter = time }
+        if defaults.bool(forKey: "meter.multi") {
+            mode = .metering
+            activeMethod = .metering
+        }
+        updateExposureParameters()
+    }
+
+    private func saveSettings() {
+        defaults?.set(selectedFilm.packagingImageName, forKey: "meter.film")
+        defaults?.set(effectiveISO, forKey: "meter.ei")
+        defaults?.set(lockedAperture, forKey: "meter.aperture")
+        defaults?.set(lockedShutter, forKey: "meter.shutter")
+        defaults?.set(fullStops, forKey: "meter.wholeStops")
+    }
+
+    func setEI(_ value: Int) {
+        guard (1...25600).contains(value) else { return }
+        effectiveISO = value
+        saveSettings()
+        updateExposureParameters()
+    }
+
+    func setFullStops(_ enabled: Bool) {
+        fullStops = enabled
+        if let value = lockedAperture { lockedAperture = nearest(value, in: apertures) }
+        if let time = lockedShutter { lockedShutter = nearest(time, in: shutters) }
+        saveSettings()
+        updateExposureParameters()
+    }
+
+    private func nearest(_ value: Double, in stops: [Double]) -> Double {
+        stops.min { abs(log2($0 / value)) < abs(log2($1 / value)) } ?? value
+    }
+
+    func lockShutter(_ time: Double) {
+        guard shutters.contains(time) else { return }
+        lockedAperture = nil
+        lockedShutter = time
+        saveSettings()
+        updateExposureParameters()
+    }
+
+    func unlockShutter() {
+        lockedShutter = nil
+        saveSettings()
+        updateExposureParameters()
+    }
+
     private var inactivePoints: [MeteringPoint] = []
     private var inactiveSelection: UUID?
     private(set) var activeMethod: ViewfinderMode = .spot
@@ -12,6 +142,7 @@ class MeteringViewModel: ObservableObject {
         didSet {
             guard mode != .rangefinder, activeMethod != mode else { return }
             activeMethod = mode
+            defaults?.set(mode == .metering, forKey: "meter.multi")
             let previousPoints = meteringPoints
             meteringPoints = inactivePoints
             inactivePoints = previousPoints
@@ -62,10 +193,16 @@ class MeteringViewModel: ObservableObject {
     }
     func lockAperture(_ aperture: Double) {
         guard aperture > 0, aperture.isFinite else { return }
+        lockedShutter = nil
         lockedAperture = aperture
+        saveSettings()
         updateExposureParameters()
     }
-    func unlockAperture() { lockedAperture = nil; updateExposureParameters() }
+    func unlockAperture() {
+        lockedAperture = nil
+        saveSettings()
+        updateExposureParameters()
+    }
     func updateShutterDragOffset(_ offset: Double) {
         guard offset.isFinite else { return }
         dragShutterOffset = min(5, max(-5, offset + shutterSpeedOffset)) - shutterSpeedOffset
@@ -74,8 +211,8 @@ class MeteringViewModel: ObservableObject {
     func endShutterDragWithOffset(_ offset: Double) {
         guard offset.isFinite else { return }
         let total = min(5, max(-5, shutterSpeedOffset + offset))
-        let snapped = ExposureCalculator.nearestStandardShutter(baseShutterSpeed / pow(2, total))
-        shutterSpeedOffset = min(5, max(-5, log2(baseShutterSpeed / snapped)))
+        let steps = fullStops ? 1.0 : 3.0
+        shutterSpeedOffset = (total * steps).rounded() / steps
         dragShutterOffset = 0
         isManualShutterAdjusted = true
         updateExposureParameters()
@@ -91,7 +228,10 @@ class MeteringViewModel: ObservableObject {
         updateExposureParameters()
     }
     func selectFilm(_ film: FilmPreset) {
+        if film != selectedFilm && frameCount > 0 { startRoll() }
         selectedFilm = film
+        effectiveISO = film.iso
+        saveSettings()
         clearShutterAdjustment()
         resetToAutoExposure()
     }
@@ -126,40 +266,73 @@ class MeteringViewModel: ObservableObject {
         if selectedPointId == id { selectedPointId = nil }
         updateExposureParameters()
     }
-    func selectPoint(id: UUID) { selectedPointId = selectedPointId == id ? nil : id }
+    func selectPoint(id: UUID) {
+        selectedPointId = selectedPointId == id ? nil : id
+        updateExposureParameters()
+    }
+
+    private func settings(ev: Double, adjustment: Double) -> (aperture: Double, shutterSpeed: Double) {
+        let scaledEV = pow(2, ev - adjustment) * Double(effectiveISO) / 100
+        if let lockedShutter {
+            return (nearest(sqrt(scaledEV * lockedShutter), in: apertures), lockedShutter)
+        }
+        let base = pow(2, ev) * Double(effectiveISO) / 100 * ExposureCalculator.baseShutterSpeed
+        let aperture = lockedAperture ?? nearest(sqrt(base), in: apertures)
+        let time = aperture * aperture / scaledEV
+        if fullStops && time >= shutters[0] && time <= 30 { return (aperture, nearest(time, in: shutters)) }
+        return (aperture, time)
+    }
+
+    var exposureWarning: String? {
+        guard currentExposure.ev.isFinite else { return nil }
+        let ev = selectedPoint?.ev ?? currentExposure.ev
+        let settings = self.settings(ev: ev, adjustment: currentExposure.adjustment)
+        if settings.shutterSpeed < shutters[0] { return "超出快门范围" }
+        if settings.shutterSpeed > 30 { return "请使用 B 门" }
+        if let actual = ExposureCalculator.ev100(aperture: settings.aperture, duration: settings.shutterSpeed, iso: Double(effectiveISO)),
+           abs(actual - ev + currentExposure.adjustment) > 0.56 { return "超出光圈范围" }
+        let positions = meteringPoints.map { 5 + $0.ev - ev + currentExposure.adjustment }
+        let high = positions.contains { $0 > Double(selectedFilm.maxZone) + 0.001 }
+        let low = positions.contains { $0 < Double(selectedFilm.minZone) - 0.001 }
+        if high && low { return "高光和暗部超出参考范围" }
+        if high { return "高光超出参考范围" }
+        if low { return "暗部超出参考范围" }
+        return nil
+    }
 
     private func updateExposureParameters() {
         guard !meteringPoints.isEmpty else {
             currentExposure = ExposureResult(aperture: lockedAperture ?? 8, shutterSpeed: .nan,
-                                             iso: selectedFilm.iso, ev: .nan, adjustment: 0, compensation: 0)
+                                             iso: effectiveISO, ev: .nan, adjustment: 0, compensation: 0)
             return
         }
         let evs = meteringPoints.map(\.ev)
         let meanEV = evs.reduce(0, +) / Double(evs.count)
         // Zone placement is relative to this scene; absolute EV is never clipped to Zone 0...X.
         let zones = evs.map { 5 + $0 - meanEV }
-        let autoPlacement = lockedAperture == nil ? ExposureCalculator.optimalPlacement(
-            zones: zones, minZone: selectedFilm.minZone, maxZone: selectedFilm.maxZone) : 0
-        let placement = isManualExposure ? manualExposureOffset : autoPlacement
-        let compensation = placement - shutterSpeedOffset - dragShutterOffset
-        let base = ExposureCalculator.recommend(ev100: meanEV, iso: selectedFilm.iso,
-                                               lockedAperture: lockedAperture, compensation: placement)
-        baseShutterSpeed = base.shutterSpeed
-        let result = ExposureCalculator.recommend(ev100: meanEV, iso: selectedFilm.iso,
-                                                 lockedAperture: lockedAperture, compensation: compensation)
+        let placement: Double
+        switch activeMethod == .spot || selectedPoint != nil || evs.count == 1 ? .average : strategy {
+        case .average: placement = 0
+        case .balanced:
+            placement = ExposureCalculator.optimalPlacement(zones: zones, minZone: selectedFilm.minZone, maxZone: selectedFilm.maxZone)
+        case .highlights: placement = Double(selectedFilm.maxZone) - (zones.max() ?? 5)
+        case .shadows: placement = Double(selectedFilm.minZone) - (zones.min() ?? 5)
+        }
+        let compensation = placement + (isManualExposure ? manualExposureOffset : 0) - shutterSpeedOffset - dragShutterOffset
+        baseShutterSpeed = settings(ev: meanEV, adjustment: placement).shutterSpeed
+        let result = settings(ev: meanEV, adjustment: compensation)
         currentExposure = ExposureResult(aperture: result.aperture, shutterSpeed: result.shutterSpeed,
-                                         iso: selectedFilm.iso, ev: meanEV, adjustment: compensation,
+                                         iso: effectiveISO, ev: meanEV, adjustment: compensation,
                                          compensation: isManualExposure ? manualExposureOffset : 0)
-        let settingsEV100 = meanEV - compensation
+        let settingsEV100 = (selectedPoint?.ev ?? meanEV) - compensation
         for index in meteringPoints.indices {
             let ev = meteringPoints[index].ev
             let zone = ExposureCalculator.evToZone(ev: ev, referenceEV: settingsEV100)
             meteringPoints[index].zone = zone
             meteringPoints[index].zonePosition = 5 + ev - settingsEV100
-            let individual = ExposureCalculator.recommend(ev100: ev, iso: selectedFilm.iso,
-                                                         lockedAperture: lockedAperture, compensation: compensation)
+            let individual = settings(ev: ev, adjustment: compensation)
             meteringPoints[index].exposureParams = ExposureParams(aperture: individual.aperture,
-                shutterSpeed: individual.shutterSpeed, iso: selectedFilm.iso, ev: ev, zone: zone)
+                shutterSpeed: individual.shutterSpeed, iso: effectiveISO, ev: ev, zone: zone)
         }
     }
 }

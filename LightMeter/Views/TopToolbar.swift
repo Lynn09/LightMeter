@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TopToolbar: View {
     let currentFilm: FilmPreset
+    let effectiveISO: Int
     let currentEV: Double?
     let lockedDistance: Double?
     let isExpanded: Bool
@@ -32,7 +33,7 @@ struct TopToolbar: View {
             .accessibilityHint("展开或收起胶片选择")
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("ISO \(currentFilm.iso)").font(.caption).foregroundStyle(.secondary)
+                Text(effectiveISO == currentFilm.iso ? "ISO \(currentFilm.iso)" : "EI \(effectiveISO)").font(.caption).foregroundStyle(.secondary)
                 Text("EV100  \(currentEV.flatMap { $0.isFinite ? String(format: "%.1f", $0) : nil } ?? "—")")
                     .font(.headline.weight(.semibold)).monospacedDigit()
             }

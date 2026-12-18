@@ -17,6 +17,19 @@ struct ExposureCalculator {
         [8000.0, 6400, 5000, 4000, 3200, 2500, 2000, 1600, 1250, 1000, 800, 640, 500, 400, 320, 250, 200, 160, 125, 100, 80, 60, 50, 40, 30, 25, 20, 15, 13, 10, 8, 6, 5, 4, 3, 2.5, 2, 1.6, 1.3].map { 1 / $0 }
         + [1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6, 8, 10, 13, 15, 20, 25, 30]
 
+    static let fullApertures: [Double] = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22, 32]
+    static let fullShutters: [Double] = [8000.0, 4000, 2000, 1000, 500, 250, 125, 60, 30, 15, 8, 4, 2]
+        .map { 1 / $0 } + [1, 2, 4, 8, 15, 30]
+
+    static func depthOfField(meters: Double, focalLength: Double, aperture: Double, circle: Double)
+        -> (near: Double, far: Double, hyperfocal: Double)? {
+        let distance = meters * 1000
+        guard distance > focalLength, focalLength > 0, aperture > 0, circle > 0 else { return nil }
+        let h = focalLength * focalLength / (aperture * circle)
+        let ratio = (distance - focalLength) / h
+        return (meters / (1 + ratio), ratio >= 1 ? .infinity : meters / (1 - ratio), (h + focalLength) / 1000)
+    }
+
     static func ev100(aperture: Double, duration: Double, iso: Double) -> Double? {
         guard aperture.isFinite, duration.isFinite, iso.isFinite,
               aperture > 0, duration > 0, iso > 0 else { return nil }
@@ -111,7 +124,9 @@ struct ExposureCalculator {
         // Do not silently turn a required bulb exposure into 30 seconds.
         let value = (speed < standardShutterSpeeds[0] || speed > 30) ? speed : nearestStandardShutter(speed)
         if value >= 1 { return String(format: value == floor(value) ? "%.0fs" : "%.1fs", value) }
-        return "1/\(Int((1 / value).rounded()))s"
+        let denominator = 1 / value
+        if denominator < 3 { return String(format: "%.2gs", value) }
+        return String(format: "1/%.0fs", denominator)
     }
     static func formatISO(_ iso: Int) -> String { "ISO \(iso)" }
     static func formatEV(_ ev: Double) -> String { ev.isFinite ? String(format: "EV100 %.1f", ev) : "EV100 —" }

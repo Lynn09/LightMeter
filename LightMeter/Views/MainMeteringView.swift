@@ -9,7 +9,7 @@ struct MainMeteringView: View {
 
     // MARK: - View Model
 
-    @StateObject private var viewModel = MeteringViewModel()
+    @StateObject private var viewModel = MeteringViewModel(defaults: .standard)
 
     // MARK: - Camera Manager
 
@@ -19,12 +19,17 @@ struct MainMeteringView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Control { case film, aperture }
+    private enum Control { case film, aperture, shutter }
     @State private var expandedControl: Control?
+
+    @State private var showSettings = false
+    @AppStorage("lens.mm") private var focalLength = 50
+    @AppStorage("lens.circle") private var circle = 0.03
 
     var body: some View {
         VStack(spacing: 0) {
             TopToolbar(currentFilm: viewModel.selectedFilm,
+                       effectiveISO: viewModel.effectiveISO,
                        currentEV: viewModel.selectedPoint?.ev ?? viewModel.currentExposure.ev,
                        lockedDistance: cameraManager.rangefinder.isLocked ? cameraManager.rangefinder.meters : nil,
                        isExpanded: expandedControl == .film) {
@@ -77,6 +82,27 @@ struct MainMeteringView: View {
                     .background(.black)
                 }
             }
+            .overlay(alignment: .bottomLeading) {
+                if isMeteringMode {
+                    HStack(spacing: 2) {
+                        Button { showSettings = true } label: {
+                            Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("胶卷与器材")
+                        if !viewModel.meteringPoints.isEmpty {
+                            Button {
+                                clearScene()
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise").frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel("清空本张测光和测距")
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .background(.black.opacity(0.74), in: Capsule())
+                    .padding(12)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if isMeteringMode {
                     HStack(spacing: 0) {
@@ -115,14 +141,19 @@ struct MainMeteringView: View {
                 meteringControls
             } else {
                 meteringControls.hidden().overlay {
-                    DistanceControls(reading: cameraManager.rangefinder,
+                    VStack(spacing: 12) {
+                        DistanceControls(reading: cameraManager.rangefinder,
                                      status: cameraManager.hasPermission ? cameraManager.rangefinderStatus : "需要相机权限",
                                      isSupported: cameraManager.supportsLiDAR,
                                      onToggleLock: cameraManager.toggleDistanceLock)
+                        depthReadout
+                    }
                 }
             }
         }
         .background(Color.black.ignoresSafeArea())
+        .onChange(of: viewModel.roll) { _ in clearScene() }
+        .sheet(isPresented: $showSettings) { settings }
         .onReceive(distanceClock) { _ in cameraManager.expireDistance() }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
@@ -162,65 +193,180 @@ struct MainMeteringView: View {
 
     private var meteringControls: some View {
         VStack(spacing: 0) {
-            HStack {
-                if viewModel.activeMethod == .spot {
-                    Text("用中央方框瞄准主体")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button {
-                        measure(at: CGPoint(x: 0.5, y: 0.5))
-                    } label: {
-                        Label(cameraManager.isMetering ? "测光中" : "测光", systemImage: "scope")
-                            .frame(minWidth: 76)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .disabled(!cameraManager.isRunning || cameraManager.isMetering)
-                } else if let point = viewModel.selectedPoint {
-                    PointEditMenuView(viewModel: viewModel, point: point, cameraManager: cameraManager)
-                        .id(point.id)
+            Group {
+                if let warning = viewModel.exposureWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                } else if viewModel.meteringPoints.isEmpty {
+                    Text(viewModel.activeMethod == .spot ? "瞄准中央方框，按下测光键" : "轻点画面添加测光点")
+                } else if let low = viewModel.meteringPoints.map(\.ev).min(),
+                          let high = viewModel.meteringPoints.map(\.ev).max(), high > low {
+                    Text(String(format: "亮度跨度 %.1f EV", high - low))
                 } else {
-                    Text(viewModel.meteringPoints.isEmpty ? "轻点取景画面测光" : "平均曝光 · \(viewModel.meteringPoints.count) 个点")
-                    Spacer()
-                    Text(expandedControl == .aperture ? "选择光圈档位" : "滑动分区尺调快门")
-                        .foregroundStyle(.secondary)
+                    Text("滑动分区尺补偿 · 双击归零")
                 }
             }
-            .font(.footnote)
-            .frame(minHeight: 44)
-            .padding(.horizontal, 16)
+            .font(.caption).foregroundStyle(.secondary).frame(height: 18)
             ZStack {
                 if expandedControl == .aperture {
-                    ApertureSelectorView(selectedAperture: viewModel.lockedAperture) { aperture in
-                        if let aperture { viewModel.lockAperture(aperture) }
+                    ExposureDial(values: viewModel.apertures, selection: viewModel.lockedAperture,
+                                 format: ExposureCalculator.formatAperture) { value in
+                        if let value { viewModel.lockAperture(value) }
                         else { viewModel.unlockAperture() }
                     }
-                    .transition(.opacity)
+                } else if expandedControl == .shutter {
+                    ExposureDial(values: viewModel.shutters, selection: viewModel.lockedShutter,
+                                 format: ExposureCalculator.formatShutterSpeed) { value in
+                        if let value { viewModel.lockShutter(value) }
+                        else { viewModel.unlockShutter() }
+                    }
                 } else {
                     ZoneScaleView(
                         minZone: viewModel.selectedFilm.minZone,
                         maxZone: viewModel.selectedFilm.maxZone,
                         meteringPoints: viewModel.meteringPoints,
-                        shutterSpeedOffset: viewModel.shutterSpeedOffset,
-                        dragOffset: viewModel.dragShutterOffset,
                         onShutterOffsetChange: { offset in
                             viewModel.updateShutterDragOffset(offset)
                         },
                         onShutterOffsetEnd: { offset in
                             viewModel.endShutterDragWithOffset(offset)
-                        }
+                        },
+                        onReset: viewModel.resetShutterOffset
                     )
                     .padding(.horizontal, 16)
                     .transition(.opacity)
                 }
             }
             .frame(minHeight: 80)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: expandedControl == .aperture)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: expandedControl)
+            ExposureInfoView(viewModel: viewModel, onApertureTap: { toggle(.aperture) },
+                             onShutterTap: { toggle(.shutter) })
+            actionBar
+                .frame(height: 68)
+                .padding(.horizontal, 18)
+        }
+    }
 
-            ExposureInfoView(viewModel: viewModel, isExpanded: expandedControl == .aperture) {
-                toggle(.aperture)
+    @ViewBuilder private var actionBar: some View {
+        if let point = viewModel.selectedPoint {
+            PointEditMenuView(viewModel: viewModel, point: point, cameraManager: cameraManager)
+                .font(.footnote).id(point.id)
+        } else {
+            ZStack {
+                HStack {
+                    Button {
+                        viewModel.recordFrame(distance: cameraManager.rangefinder.isLocked ? cameraManager.rangefinder.meters : nil,
+                                              focalLength: focalLength)
+                        clearScene()
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: "film")
+                            Text("记录 · \(viewModel.frameCount)").font(.caption)
+                        }
+                        .frame(minWidth: 60, minHeight: 44)
+                    }
+                    .disabled(viewModel.meteringPoints.isEmpty || cameraManager.isMetering)
+                    Spacer()
+                    Button(action: viewModel.resetShutterOffset) {
+                        Text(String(format: "%+.1f EV", viewModel.previewCompensation))
+                            .font(.subheadline.monospacedDigit()).frame(minHeight: 44)
+                    }
+                    .accessibilityLabel("曝光补偿归零")
+                }
+                if viewModel.activeMethod == .spot {
+                    Button { measure(at: CGPoint(x: 0.5, y: 0.5)) } label: {
+                        Circle().fill(cameraManager.isMetering ? Color.yellow : .white)
+                            .padding(5).overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            .frame(width: 60, height: 60)
+                    }
+                    .accessibilityLabel("中央测光")
+                    .disabled(!cameraManager.isRunning || cameraManager.isMetering)
+                } else {
+                    Menu {
+                        Picker("曝光策略", selection: $viewModel.strategy) {
+                            ForEach(ExposureStrategy.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    } label: {
+                        Text("\(viewModel.strategy.rawValue) · \(viewModel.meteringPoints.count) 点 ⌄")
+                            .font(.subheadline).frame(minHeight: 44)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func clearScene() {
+        cameraManager.cancelMetering()
+        if cameraManager.rangefinder.isLocked { cameraManager.toggleDistanceLock() }
+        expandedControl = nil
+        viewModel.newFrame()
+    }
+
+    private var settings: some View {
+        NavigationStack {
+            Form {
+                Section("第 \(viewModel.roll) 卷 · 已记录 \(viewModel.frameCount) 张") {
+                    NavigationLink("拍摄记录") {
+                        List(viewModel.records.reversed()) { shot in
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("第 \(shot.roll) 卷 · #\(shot.number)  \(shot.film)").font(.headline)
+                                Text("\(ExposureCalculator.formatAperture(shot.aperture))   \(ExposureCalculator.formatShutterSpeed(shot.shutter))   EI \(shot.ei)   \(shot.focalLength) mm")
+                                Text(String(format: "EV100 %.1f   %+.1f EV", shot.ev, shot.adjustment))
+                                if let distance = shot.distance { Text(String(format: "对焦 %.2f m", distance)) }
+                                Text(shot.date.formatted()).foregroundStyle(.secondary)
+                            }.font(.footnote.monospacedDigit())
+                        }
+                        .navigationTitle("拍摄记录")
+                    }
+                    .disabled(viewModel.records.isEmpty)
+                    Button("开始同款新胶卷") {
+                        viewModel.startRoll()
+                        clearScene()
+                    }.disabled(viewModel.frameCount == 0)
+
+                    Text(viewModel.selectedFilm.name)
+                    Picker("拍摄 EI", selection: Binding(get: { viewModel.effectiveISO }, set: viewModel.setEI)) {
+                        ForEach([25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 3200, 6400], id: \.self) {
+                            Text(String($0)).tag($0)
+                        }
+                    }
+                    Button("恢复标称 ISO \(viewModel.selectedFilm.iso)") { viewModel.setEI(viewModel.selectedFilm.iso) }
+                }
+                Section("相机与镜头") {
+                    Toggle("仅使用整档", isOn: Binding(get: { viewModel.fullStops }, set: viewModel.setFullStops))
+                    Picker("镜头焦距", selection: $focalLength) {
+                        ForEach([21, 24, 28, 35, 40, 45, 50, 55, 75, 80, 85, 90, 105, 135, 150, 200], id: \.self) {
+                            Text("\($0) mm").tag($0)
+                        }
+                    }
+                    Picker("画幅 · 弥散圈", selection: $circle) {
+                        Text("135 · 0.03 mm").tag(0.03)
+                        Text("6×6 · 0.05 mm").tag(0.05)
+                        Text("6×7 · 0.06 mm").tag(0.06)
+                        Text("4×5 · 0.10 mm").tag(0.10)
+                    }
+                }
+            }
+            .navigationTitle("胶卷与器材")
+            .toolbar { Button("完成") { showSettings = false } }
+        }
+    }
+
+    private var depthReadout: some View {
+        VStack(spacing: 6) {
+            Button("\(focalLength) mm · 设置镜头") { showSettings = true }
+            if let meters = cameraManager.rangefinder.meters,
+               let aperture = viewModel.lockedAperture ?? viewModel.selectedPoint?.exposureParams?.aperture ?? (viewModel.currentExposure.ev.isFinite ? viewModel.currentExposure.aperture : nil),
+               let depth = ExposureCalculator.depthOfField(meters: meters, focalLength: Double(focalLength), aperture: aperture, circle: circle) {
+                let far = depth.far.isInfinite ? "∞" : String(format: "%.2f", depth.far)
+                Text(String(format: "%@   景深 %.2f – %@ m", ExposureCalculator.formatAperture(aperture), depth.near, far))
+                Text(String(format: "超焦距 %.2f m", depth.hyperfocal)).foregroundStyle(.secondary)
+            } else {
+                Text("测光或锁定光圈后，测距可查看景深").foregroundStyle(.secondary)
             }
         }
+        .font(.footnote.monospacedDigit())
     }
 
     // MARK: - Actions
@@ -231,6 +377,7 @@ struct MainMeteringView: View {
 
         Task {
             guard let reading = await cameraManager.meter(at: location) else { return }
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
             viewModel.addMeteringPoint(x: location.x, y: location.y, ev100: reading.ev100,
                                        rawEV100: reading.rawEV100, cameraID: reading.cameraID)
         }

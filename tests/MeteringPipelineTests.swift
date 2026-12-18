@@ -64,6 +64,38 @@ enum MeteringPipelineTests {
         let invalid = MeteringViewModel()
         invalid.addMeteringPoint(x: 0.5, y: 0.5, ev100: .nan)
         check(invalid.meteringPoints.isEmpty, "Failed metering must not create a fake point")
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let camera = MeteringViewModel(defaults: defaults)
+        camera.mode = .metering
+        camera.selectFilm(.portra400)
+        camera.setEI(200)
+        camera.lockAperture(8)
+        camera.lockShutter(1.0 / 125)
+        camera.addMeteringPoint(x: 0.5, y: 0.5, ev100: ExposureCalculator.referenceEV - 1)
+        check(camera.lockedAperture == nil && camera.currentExposure.aperture == 8, "Shutter priority respects EI")
+        camera.setManualExposureOffset(1)
+        check(camera.currentExposure.aperture == 5.6 && camera.currentExposure.shutterSpeed == 1.0 / 125, "Positive compensation opens the lens")
+        camera.resetToAutoExposure()
+        camera.addMeteringPoint(x: 0.2, y: 0.3, ev100: 17)
+        camera.endShutterDragWithOffset(-1)
+        check(abs(camera.previewCompensation - 1) < 0.001, "Compensation snaps to EV steps independent of the shutter")
+        camera.resetShutterOffset()
+        camera.strategy = .highlights
+        check(abs(camera.meteringPoints[1].zonePosition! - 9) < 0.001, "Place brightest sample at film limit")
+        check(camera.records.isEmpty, "Metering alone never consumes a frame")
+        camera.recordFrame(distance: 2.7, focalLength: 50)
+        let restored = MeteringViewModel(defaults: defaults)
+        check(restored.selectedFilm == .portra400 && restored.mode == .metering && restored.effectiveISO == 200, "Restore film and method")
+        check(restored.lockedShutter == 1.0 / 125 && restored.meteringPoints.isEmpty, "Restore settings without stale readings")
+        check(restored.records.first?.distance == 2.7 && restored.records.first?.ei == 200, "Save frame details locally")
+        restored.newFrame()
+        check(restored.records.count == 1 && restored.meteringPoints.isEmpty, "Reset only the live readings")
+        restored.lockAperture(4)
+        check(restored.lockedShutter == nil, "Only one priority at a time")
+        let depth = ExposureCalculator.depthOfField(meters: 2.7, focalLength: 50, aperture: 4, circle: 0.03)!
+        check(abs(depth.near - 2.395) < 0.01 && abs(depth.far - 3.094) < 0.01, "Depth of field uses consistent units")
         print("MeteringPipelineTests passed")
     }
 }

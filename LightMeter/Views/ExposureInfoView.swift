@@ -2,35 +2,39 @@ import SwiftUI
 
 struct ExposureInfoView: View {
     @ObservedObject var viewModel: MeteringViewModel
-    let isExpanded: Bool
     let onApertureTap: () -> Void
+    let onShutterTap: () -> Void
 
     var body: some View {
         let point = viewModel.selectedPoint?.exposureParams
         let hasReading = !viewModel.meteringPoints.isEmpty
+        let aperture = viewModel.lockedAperture.map(ExposureCalculator.formatAperture)
+            ?? point?.formattedAperture ?? (hasReading ? viewModel.currentExposure.formattedAperture : "—")
+        let shutter = viewModel.lockedShutter.map(ExposureCalculator.formatShutterSpeed)
+            ?? point?.formattedShutterSpeed ?? (hasReading ? viewModel.currentExposure.formattedShutterSpeed : "—")
         HStack(spacing: 0) {
-            Button(action: onApertureTap) {
-                readout(viewModel.isApertureLocked ? "锁定光圈" : "自动光圈",
-                        value: viewModel.lockedAperture.map(ExposureCalculator.formatAperture)
-                            ?? point?.formattedAperture ?? (hasReading ? viewModel.currentExposure.formattedAperture : "—"),
-                        symbol: isExpanded ? "chevron.up" : "chevron.down")
-            }
-            .buttonStyle(.plain)
-            readout("快门", value: point?.formattedShutterSpeed ?? (hasReading ? viewModel.currentExposure.formattedShutterSpeed : "—"))
+            readout("光圈", value: aperture, locked: viewModel.isApertureLocked, action: onApertureTap)
+            readout("快门", value: shutter, locked: viewModel.lockedShutter != nil, action: onShutterTap)
         }
-        .padding(.vertical, 6)
     }
 
-    private func readout(_ title: String, value: String, symbol: String? = nil) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Text(title)
-                if let symbol { Image(systemName: symbol) }
+    private func readout(_ title: String, value: String, locked: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(title)
+                    Image(systemName: locked ? "lock.fill" : "chevron.up").font(.caption2)
+                }
+                .font(.caption).foregroundStyle(locked ? Color.yellow : .secondary)
+                Text(value).font(.system(size: 30, weight: .semibold, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
             }
-            .font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+            .foregroundStyle(locked ? Color.yellow : .white)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .accessibilityLabel(locked ? "锁定" + title : "自动" + title)
+        .accessibilityValue(value)
     }
 }

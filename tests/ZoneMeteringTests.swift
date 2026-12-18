@@ -36,6 +36,14 @@ enum ZoneMeteringTests {
         }
         precondition(measure(CGAffineTransform(scaleX: 0, y: 1)) == nil)
         precondition(measure(CGAffineTransform(translationX: -0.5, y: 0)) == nil)
+        for n in 2...6 {
+            let grid = ZoneMeteringReading.measure(buffer, viewToSensor: .identity, cameraEV: 10,
+                calibration: 0, cameraID: "wide", isStable: true, time: 0, divisions: n)
+            if (3...5).contains(n) {
+                precondition(grid?.cells.count == n*n)
+                precondition(abs(grid!.cells.reduce(0) { $0 + $1.relativeEV }) < 0.0001)
+            } else { precondition(grid == nil) }
+        }
         print("ZoneMeteringTests passed")
     }
 }

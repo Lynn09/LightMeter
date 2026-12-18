@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import CoreVideo
 
-/// Nine simultaneous estimates from a processed preview. Tone mapping and clipping
+/// Simultaneous estimates from a processed preview. Tone mapping and clipping
 /// limit accuracy, and device exposure metadata can lag the frame during AE changes.
 struct ZoneMeteringReading: Equatable, Sendable {
     struct Cell: Equatable, Sendable {
@@ -26,8 +26,8 @@ struct ZoneMeteringReading: Equatable, Sendable {
 
     static func measure(_ buffer: CVPixelBuffer, viewToSensor: CGAffineTransform,
                         cameraEV: Double, calibration: Double, cameraID: String,
-                        isStable: Bool, time: TimeInterval) -> Self? {
-        guard cameraEV.isFinite, calibration.isFinite, time.isFinite,
+                        isStable: Bool, time: TimeInterval, divisions: Int = 3) -> Self? {
+        guard (3...5).contains(divisions), cameraEV.isFinite, calibration.isFinite, time.isFinite,
               viewToSensor.a * viewToSensor.d != viewToSensor.b * viewToSensor.c,
               CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
               CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
@@ -38,14 +38,14 @@ struct ZoneMeteringReading: Equatable, Sendable {
         let stride = CVPixelBufferGetBytesPerRow(buffer)
         var offsets: [(ev: Double, clipped: Bool)] = []
         // Equal-area stratified samples keep the workload independent of camera resolution.
-        let side = 16
-        for cell in 0..<9 {
+        let side = (48 + divisions - 1) / divisions
+        for cell in 0..<(divisions * divisions) {
             var total = 0.0
             var clipped = 0
             for y in 0..<side {
                 for x in 0..<side {
-                    let u = (CGFloat(cell % 3 * side + x) + 0.5) / CGFloat(3 * side)
-                    let v = (CGFloat(cell / 3 * side + y) + 0.5) / CGFloat(3 * side)
+                    let u = (CGFloat(cell % divisions * side + x) + 0.5) / CGFloat(divisions * side)
+                    let v = (CGFloat(cell / divisions * side + y) + 0.5) / CGFloat(divisions * side)
                     let p = CGPoint(x: u, y: v).applying(viewToSensor)
                     guard p.x >= 0, p.y >= 0, p.x < 1, p.y < 1 else { return nil }
                     let address = Int(p.y * height) * stride + Int(p.x * width) * 4

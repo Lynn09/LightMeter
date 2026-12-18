@@ -145,6 +145,21 @@ enum MeteringPipelineTests {
         check(matrix.currentExposure.ev == 10.5, "Restore locked zones with revised camera calibration")
         matrix.unlockZones()
         check(matrix.meteringPoints.isEmpty && !matrix.currentExposure.ev.isFinite, "Unlock clears the previous frame")
+        for n in 4...5 {
+            matrix.cycleZoneDensity()
+            matrix.lockZones(sample)
+            check(matrix.meteringPoints.isEmpty, "Reject stale density")
+            let dense = ZoneMeteringReading(cells: Array(repeating: cells[4], count: n*n),
+                rawEV100: 10, ev100: 10, cameraID: "wide", isStable: true, time: 2)
+            matrix.lockZones(dense)
+            matrix.cycleZoneDensity()
+            check(matrix.zoneCount == n*n && matrix.meteringPoints.count == n*n, "Locked density is fixed")
+            check(matrix.meteringPoints.last?.x == 1 - 0.5 / CGFloat(n), "Grid centers match the overlay")
+            check(MeteringViewModel(defaults: defaults).zoneDivisions == n, "Remember density")
+            matrix.unlockZones()
+        }
+        matrix.cycleZoneDensity()
+        check(matrix.zoneCount == 9, "Cycle back to nine")
         matrix.newFrame()
         matrix.mode = .spot
         check(matrix.meteringPoints.isEmpty, "New frame clears all three methods")

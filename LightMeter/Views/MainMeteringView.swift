@@ -83,8 +83,9 @@ struct MainMeteringView: View {
                 }
             }
             .onAppear { updateAssist() }
-            .onChange(of: needsZoneReading) { enabled in cameraManager.setZoneMeteringEnabled(enabled) }
-            .onAppear { cameraManager.setZoneMeteringEnabled(needsZoneReading) }
+            .onChange(of: needsZoneReading) { _ in updateZoneSampling() }
+            .onChange(of: viewModel.zoneDivisions) { _ in updateZoneSampling() }
+            .onAppear { updateZoneSampling() }
             .onChange(of: assistMode) { _ in updateAssist() }
             .onChange(of: viewModel.previewCompensation) { _ in updateAssist() }
             .onChange(of: isMeteringMode) { _ in updateAssist() }
@@ -110,6 +111,15 @@ struct MainMeteringView: View {
                             Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
                         }
                         .accessibilityLabel("胶卷与器材")
+                        if needsZoneReading {
+                            Button(action: viewModel.cycleZoneDensity) {
+                                Text("\(viewModel.zoneCount) 区")
+                                    .font(.footnote.monospacedDigit().bold())
+                                    .frame(minWidth: 52, minHeight: 44)
+                            }
+                            .accessibilityLabel("切换分区数量")
+                            .accessibilityValue("\(viewModel.zoneCount) 区")
+                        }
                         if !viewModel.meteringPoints.isEmpty {
                             Button { showBulb = true } label: {
                                 Image(systemName: "timer").frame(width: 44, height: 44)
@@ -134,7 +144,7 @@ struct MainMeteringView: View {
                     HStack(spacing: 0) {
                         methodButton(.spot, label: "单点测光", symbol: "circle.fill")
                         methodButton(.metering, label: "多点测光", symbol: "circle.grid.2x2.fill")
-                        methodButton(.zones, label: "九区测光", symbol: "square.grid.3x3.fill")
+                        methodButton(.zones, label: "分区测光", symbol: "square.grid.3x3.fill")
                     }
                     .padding(2)
                     .background(.black.opacity(0.74), in: Capsule())
@@ -282,9 +292,9 @@ struct MainMeteringView: View {
                     Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 } else if viewModel.activeMethod == .zones {
                     if !viewModel.meteringPoints.isEmpty {
-                        Text("九区读数已锁定 · 数字为相对中灰的 EV")
+                        Text("\(viewModel.zoneCount) 区读数已锁定 · 数字为相对中灰的 EV")
                     } else if cameraManager.zoneReading?.isStable == true {
-                        Text("九区估算 · 点击锁键固定同一帧的读数")
+                        Text("\(viewModel.zoneCount) 区估算 · 点击锁键固定同一帧的读数")
                     } else {
                         Text("等待曝光稳定 · 请保持取景")
                     }
@@ -390,6 +400,10 @@ struct MainMeteringView: View {
         }
     }
 
+    private func updateZoneSampling() {
+        cameraManager.setZoneMeteringEnabled(needsZoneReading, divisions: viewModel.zoneDivisions)
+    }
+
     private var needsZoneReading: Bool {
         viewModel.mode == .zones && viewModel.meteringPoints.isEmpty
     }
@@ -410,7 +424,7 @@ struct MainMeteringView: View {
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.12), in: Circle())
             }
-            .accessibilityLabel(needsZoneReading ? "锁定九区读数" : "恢复实时九区测光")
+            .accessibilityLabel(needsZoneReading ? "锁定分区读数" : "恢复实时分区测光")
             .disabled(needsZoneReading && cameraManager.zoneReading?.isStable != true)
             Button {
                 let strategies = ExposureStrategy.allCases

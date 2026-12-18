@@ -82,6 +82,8 @@ class MeteringViewModel: ObservableObject {
             records = saved
         }
         roll = max(1, defaults.integer(forKey: "meter.roll"), records.last?.roll ?? 1)
+        let divisions = defaults.integer(forKey: "meter.divisions")
+        if (3...5).contains(divisions) { zoneDivisions = divisions }
         let ei = defaults.integer(forKey: "meter.ei")
         effectiveISO = (1...25600).contains(ei) ? ei : selectedFilm.iso
         fullStops = defaults.bool(forKey: "meter.wholeStops")
@@ -249,13 +251,22 @@ class MeteringViewModel: ObservableObject {
         meteringPoints.append(point)
         updateExposureParameters()
     }
+    @Published private(set) var zoneDivisions = 3
+    var zoneCount: Int { zoneDivisions * zoneDivisions }
+
+    func cycleZoneDensity() {
+        guard mode == .zones, meteringPoints.isEmpty else { return }
+        zoneDivisions = zoneDivisions == 5 ? 3 : zoneDivisions + 1
+        defaults?.set(zoneDivisions, forKey: "meter.divisions")
+    }
+
     func lockZones(_ reading: ZoneMeteringReading) {
-        guard mode == .zones, reading.isStable, reading.cells.count == 9,
+        guard mode == .zones, reading.isStable, reading.cells.count == zoneCount,
               reading.cells.allSatisfy({ $0.ev100.isFinite }) else { return }
         selectedPointId = nil
         meteringPoints = reading.cells.enumerated().map { index, cell in
-            var point = MeteringPoint(x: (CGFloat(index % 3) + 0.5) / 3,
-                                      y: (CGFloat(index / 3) + 0.5) / 3,
+            var point = MeteringPoint(x: (CGFloat(index % zoneDivisions) + 0.5) / CGFloat(zoneDivisions),
+                                      y: (CGFloat(index / zoneDivisions) + 0.5) / CGFloat(zoneDivisions),
                                       color: MeteringPoint.nextColor(for: index), ev: cell.ev100)
             point.cameraID = reading.cameraID
             point.rawEV100 = reading.rawEV100 + cell.relativeEV

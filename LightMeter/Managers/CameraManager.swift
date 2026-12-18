@@ -113,11 +113,14 @@ final class CameraManager: NSObject, ObservableObject {
 
     nonisolated(unsafe) private var zoneTransform: CGAffineTransform?
 
-    func setZoneMeteringEnabled(_ enabled: Bool) {
+    nonisolated(unsafe) private var zoneDivisions = 3
+
+    func setZoneMeteringEnabled(_ enabled: Bool, divisions: Int) {
         let transform = enabled ? viewToSensor() : nil
         let changed = frameLock.withLock {
-            guard zonesEnabled != enabled else { return false }
+            guard zonesEnabled != enabled || zoneDivisions != divisions else { return false }
             zonesEnabled = enabled
+            zoneDivisions = divisions
             zoneTransform = transform
             assistGeneration += 1
             nextAssistTime = 0
@@ -661,6 +664,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         let shouldAnalyze = !assistBusy && now >= nextAssistTime && (assist != nil || zonesEnabled)
         let settings = assist
         let transform = zoneTransform
+        let divisions = zoneDivisions
         let generation = assistGeneration
         if shouldAnalyze {
             assistBusy = true
@@ -682,7 +686,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
                 if let transform, let ev, let cameraID {
                     reading = ZoneMeteringReading.measure(buffer, viewToSensor: transform,
                         cameraEV: ev, calibration: Self.calibration(for: cameraID),
-                        cameraID: cameraID, isStable: stable, time: now)
+                        cameraID: cameraID, isStable: stable, time: now, divisions: divisions)
                 }
                 let image = settings?.render(buffer)
                 Task { @MainActor [weak self, reading] in

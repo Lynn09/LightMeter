@@ -1,0 +1,79 @@
+{
+  "upstream": "https://github.com/andreavolpato/spektrafilm",
+  "commit": "3bb2c2d2801ff68b92019cf1dbcbb133d60832bc",
+  "codeLicense": "GPL-3.0 (version 3, check component notices)",
+  "profileLicense": "CC-BY-SA-4.0",
+  "distributionApproved": false,
+  "evidenceGitBlobs": {
+    "LICENSE": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "SPEKTRAFILM_LICENSE.txt": "303ba46793ae40c11442d6b94609165325570a91",
+    "src/spektrafilm/data/license/SPEKTRAFILM_LICENSE.txt": "303ba46793ae40c11442d6b94609165325570a91",
+    "README.md": "7db21329026302e4108a88d3622dc01bbdcd93ab"
+  },
+  "candidates": [
+    {
+      "assetKey": "film_pack_velvia_50",
+      "iso": 50,
+      "stock": null,
+      "gitBlob": null,
+      "expectedType": "positive",
+      "status": "not_found"
+    },
+    {
+      "assetKey": "film_pack_velvia_100",
+      "iso": 100,
+      "stock": "fujifilm_velvia_100",
+      "gitBlob": "cbea6d15cae3ac19c1eff9d91da5490cadd49f39",
+      "expectedType": "positive",
+      "status": "candidate"
+    },
+    {
+      "assetKey": "film_pack_provia_100f",
+      "iso": 100,
+      "stock": "fujifilm_provia_100f",
+      "gitBlob": "ae08afb23dcc2a46507ef43e34cbf896b3303319",
+      "expectedType": "positive",
+      "status": "candidate"
+    },
+    {
+      "assetKey": "film_pack_ektachrome",
+      "iso": 100,
+      "stock": "kodak_ektachrome_100",
+      "gitBlob": "8d187efca11b985fc54b56c8f9cb643ba523ccf0",
+      "expectedType": "positive",
+      "status": "confirm_emulsion"
+    },
+    {
+      "assetKey": "film_pack_portra_160",
+      "iso": 160,
+      "stock": "kodak_portra_160",
+      "gitBlob": "1108a992efb068008caa06b0c3f338fc9d5c744a",
+      "expectedType": "negative",
+      "status": "candidate"
+    },
+    {
+      "assetKey": "film_pack_portra_400",
+      "iso": 400,
+      "stock": "kodak_portra_400",
+      "gitBlob": "39f0fb62a8a55cdc3b9d22157cf72438bfab2199",
+      "expectedType": "negative",
+      "status": "candidate"
+    },
+    {
+      "assetKey": "film_pack_gold_200",
+      "iso": 200,
+      "stock": "kodak_gold_200",
+      "gitBlob": "c4ee86767ca1ac69300537e443d9cacd4fd50e78",
+      "expectedType": "negative",
+      "status": "candidate"
+    },
+    {
+      "assetKey": "film_pack_ultramax_400",
+      "iso": 400,
+      "stock": "kodak_ultramax_400",
+      "gitBlob": "9d2a64f8f917a4a9a6d3a58c52dd13864cce88b2",
+      "expectedType": "negative",
+      "status": "candidate"
+    }
+  ]
+}

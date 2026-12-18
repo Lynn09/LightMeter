@@ -1,7 +1,7 @@
 // Design study only. All optics and capture data below are illustrative.
 function renderStudio(source){
   const board=document.querySelector('.board')
-  document.querySelector('aside').textContent='三个时刻，同一张底片 · 拖动左侧画面构图，按一次测光键拍下模拟照片 · 示例数据和导入图片仅在本页保留'
+  document.querySelector('aside').textContent='每次测光独立保存 · 按画面和时间回看，卷名与张号均可留空 · 原型记录及导入图片仅在当前页面保留'
   const gates=[['135',36,24],['645',56,41.5],['6×6',56,56],['6×7',70,56],['4×5',120,96]]
   const devices=[['三摄 · 13 / 24 / 77',[13,24,77]],['双摄 · 13 / 26',[13,26]],['单摄 · 28',[28]],['三摄 · 14 / 24 / 120',[14,24,120]]]
   const lenses=[20,24,28,35,40,50,65,75,80,85,90,105,135,150,180,210]
@@ -40,15 +40,24 @@ function renderStudio(source){
       <div class="readings"><div>光圈<strong id="fstop"></strong></div><div>快门<strong id="speed"></strong></div></div>
       <div class="row muted"><span id="ev"></span><span>EI 400</span><span id="adjust"></span></div>
     </div>
-    <div class="bottom"><button id="retry">重测本张</button><button class="primary" id="advance">胶片已拍 · 下一张</button></div>`)+
-    screen(3,'冲扫后对照','COMPARE','第 03 卷',`
+    <div class="bottom"><button id="review">查看记录</button><button class="primary" id="advance">继续取景</button></div>`)+
+    screen(3,'冲扫后对照','COMPARE','测光记录',`
     <div class="mat split" id="split"><canvas id="compare"></canvas><span class="note" id="left"></span><span class="note" id="right"></span></div>
     <div class="details">
       <div><div class="row muted"><span>手机模拟</span><span>胶片扫描</span></div>
       <input id="position" type="range" aria-label="对照位置" value="50"></div>
-      <div id="record" class="readout"></div><div class="thumbs" id="frames"></div>
-    </div><div class="bottom"><button class="primary" id="import">导入本张扫描图</button><input id="file" type="file" accept="image/*" hidden></div>`)
-  let manual=0,selected=0,current,panX=0,panY=0,pending=false
+      <div id="record" class="readout"></div>
+      <button id="notes" class="row"><span id="summary"></span><span class="mark">编辑</span></button>
+      <div class="thumbs" id="frames"></div>
+    </div><div class="bottom"><button id="nextScan" hidden></button><button class="primary" id="import">添加扫描图</button><input id="file" type="file" accept="image/*" multiple hidden>
+      <dialog id="editor"><form id="form">
+        <h3>胶卷备注</h3>
+        <p>两项都可留空，张号按底片实际编号填写。</p>
+        <label>卷名<input id="roll" list="rolls" maxlength="32" placeholder="如 秋日散步"></label><datalist id="rolls"></datalist>
+        <label>底片张号<input id="index" maxlength="16" placeholder="如 12、12A 或 18–20"></label>
+        <div class="row"><button type="button" id="cancel">取消</button><button class="primary">保存</button></div>
+      </form></dialog></div>`)
+  let manual=0,selected=0,current,panX=0,panY=0
   const frames=[]
   const raw=source.getContext('2d').getImageData(0,0,800,856)
   function tint(amount,example=false){
@@ -131,46 +140,66 @@ function renderStudio(source){
     q('right').textContent=shot.scan?'胶片扫描':'扫描示意'
   }
 
+  const clock=t=>[t.getHours(),t.getMinutes()].map(num).join(':')
+  const stamp=t=>num(t.getMonth()+1)+'/'+num(t.getDate())+'　'+clock(t)
   function record(){
     const shot=frames[selected]
-    q('meta3').textContent='第 '+num(shot.number)+' 张'
+    q('meta3').textContent=stamp(shot.date)
+    q('summary').textContent=[shot.roll,shot.index&&'#'+shot.index].filter(Boolean).join(' · ')||'卷名与张号（选填）'
     q('record').innerHTML='<div class="row"><b>Portra 400</b><span>'+gateName(shot)+'</span></div><div class="row muted"><span>'+shot.ap+'　'+shot.time+'　EI 400</span><span>'+bias(shot.offset)+'</span></div>'
     const strip=q('frames');strip.replaceChildren()
     frames.forEach((s,i)=>{
-      const b=document.createElement('button');b.textContent='#'+num(s.number)
+      const b=document.createElement('button')
+      const picture=document.createElement('canvas')
+      picture.width=picture.height=80
+      const ctx=picture.getContext('2d')
+      ctx.scale(.1,.1);draw(ctx,s,s.tinted)
+      b.append(picture,clock(s.date))
+      b.title=stamp(s.date)+' '+s.roll+' '+s.index
       b.className=selected===i?'active':''
       b.onclick=()=>{selected=i;record()};strip.append(b)
     })
-    q('import').textContent=shot.scan?'替换本张扫描图':'导入本张扫描图'
+    const active=strip.children[selected]
+    strip.scrollLeft=active.offsetLeft-strip.offsetLeft-strip.clientWidth/2+active.offsetWidth/2
+    q('nextScan').hidden=shot.scans.length<2
+    q('nextScan').textContent='扫描 '+(shot.cursor+1)+' / '+shot.scans.length+'　›'
+    shot.scan=shot.scans[shot.cursor]
     compare()
   }
-  function updateNext(){
-    q('meta1').textContent='03 卷　#'+num(frames.length+8-(pending?1:0))
-    q('capture').textContent=pending?'重新测光并覆盖本张':'测光并拍照'
-    q('advance').disabled=!pending
-    q('retry').disabled=!pending
+  q('notes').onclick=()=>{
+    const shot=frames[selected]
+    q('roll').value=shot.roll
+    q('index').value=shot.index
+    q('rolls').replaceChildren(...Array.from(new Set(frames.map(s=>s.roll).filter(Boolean)),v=>new Option(v,v)))
+    q('editor').showModal()
   }
-  function capture(){
-    const number=frames.length+8-(pending?1:0)
-    const shot={...current,number}
-    if(pending){
-      shot.scan=frames.at(-1).scan
-      frames[frames.length-1]=shot
-    }else frames.push(shot)
-    pending=true;selected=frames.length-1
+  q('cancel').onclick=()=>q('editor').close()
+  q('form').onsubmit=e=>{
+    e.preventDefault()
+    const shot=frames[selected]
+    shot.roll=q('roll').value.trim()
+    shot.index=q('index').value.trim()
+    q('editor').close();record()
+  }
+  q('nextScan').onclick=()=>{
+    const shot=frames[selected]
+    shot.cursor=(shot.cursor+1)%shot.scans.length;record()
+  }
+  function capture(date=new Date()){
+    const shot={...current,date,roll:'',index:'',scans:[],cursor:0}
+    frames.push(shot)
+    selected=frames.length-1
     const ctx=q('proof').getContext('2d')
     ctx.clearRect(0,0,800,800)
     ctx.drawImage(q('finder'),0,0)
-    q('meta2').textContent='03 卷　#'+num(number)
+    q('meta2').textContent=stamp(date)
     q('fixed').textContent=gateName(shot)
     q('when').textContent='手机 '+shot.mm+' mm 等效'
     q('fstop').textContent=shot.ap
     q('speed').textContent=shot.time
     q('ev').textContent='EV100 '+shot.ev.toFixed(1)
     q('adjust').textContent=bias(shot.offset)
-    q('advance').textContent='胶片已拍 · 下一张'
-    updateNext();record()
-    q('frames').scrollLeft=q('frames').scrollWidth
+    record()
   }
   const live=q('live')
   live.onpointerdown=e=>live.setPointerCapture(e.pointerId)
@@ -192,12 +221,12 @@ function renderStudio(source){
     capture()
     if(innerWidth<981)q('proof').scrollIntoView({block:'center'})
   }
-  q('advance').onclick=()=>{
-    pending=false;updateNext()
-    q('advance').textContent='已过片 · 等待测光'
-    if(innerWidth<981)live.scrollIntoView({block:'center'})
+  q('advance').onclick=()=>{live.scrollIntoView({block:'center'});q('capture').focus({preventScroll:true})}
+  q('review').onclick=()=>{
+    selected=frames.length-1;record()
+    q('split').scrollIntoView({block:'center'})
+    q('notes').focus({preventScroll:true})
   }
-  q('retry').onclick=()=>{q('capture').focus();live.scrollIntoView({block:'center'})}
   q('position').oninput=compare
   const split=q('split')
   function slide(e){
@@ -208,16 +237,20 @@ function renderStudio(source){
   split.onpointermove=e=>{if(split.hasPointerCapture(e.pointerId))slide(e)}
   q('import').onclick=()=>q('file').click()
   q('file').onchange=async e=>{
-    const file=e.target.files[0],shot=frames[selected]
-    if(!file)return
-    try{
-      const image=await createImageBitmap(file)
-      shot.scan?.close();shot.scan=image
-      record()
-    }catch{alert('无法读取图片，请选择 JPEG 或 PNG。')}
+    const shot=frames[selected],files=Array.from(e.target.files)
     e.target.value=''
+    for(const file of files){
+      try{
+        const image=await createImageBitmap(file)
+        shot.scans.push(image)
+        shot.cursor=shot.scans.length-1
+      }catch{alert('无法读取图片，请选择 JPEG 或 PNG。')}
+    }
+    record()
   }
-
-  optics();capture()
-  q('capture').textContent='测光并拍照'
+  q('meta1').textContent='EI 400'
+  const now=new Date()
+  for(const [x,y,minutes] of [[-120,70,105],[100,-50,64],[-60,-80,23],[0,0,0]]){
+    panX=x;panY=y;optics();capture(new Date(now-minutes*60000))
+  }
 }

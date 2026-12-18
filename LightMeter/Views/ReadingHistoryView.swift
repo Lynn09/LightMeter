@@ -1,12 +1,5 @@
 import SwiftUI
 
-enum MeterStyle {
-    static let body = Color(red: 0.098, green: 0.11, blue: 0.106)
-    static let paper = Color(red: 0.937, green: 0.925, blue: 0.886)
-    static let amber = Color(red: 0.871, green: 0.71, blue: 0.478)
-    static let secondary = Color(red: 0.667, green: 0.686, blue: 0.655)
-}
-
 @MainActor
 final class ReadingHistory: ObservableObject {
     let store = ReadingStore()

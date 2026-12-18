@@ -8,7 +8,8 @@ struct ExposureDial: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var translation: CGFloat = 0
-    @ScaledMetric(relativeTo: .subheadline) private var step: CGFloat = 74
+    @ScaledMetric(relativeTo: .subheadline) private var scaledStep: CGFloat = 74
+    private var step: CGFloat { min(102, scaledStep) }
 
     private var stops: [Double?] { [nil] + values }
     private var selectedIndex: Int { stops.firstIndex(of: selection) ?? 0 }
@@ -18,10 +19,9 @@ struct ExposureDial: View {
             let width = geometry.size.width
             let position = indexPosition(for: translation)
             ZStack {
-                Capsule().fill(.white.opacity(0.08))
-                Capsule()
-                    .fill(.yellow.opacity(0.12))
-                    .frame(width: step, height: 36)
+                Rectangle().fill(MeterStyle.amber)
+                    .frame(width: 14, height: 2)
+                    .offset(y: 21)
                     .accessibilityHidden(true)
 
                 HStack(spacing: 0) {
@@ -31,8 +31,10 @@ struct ExposureDial: View {
                             select(index)
                         } label: {
                             Text(stops[index].map(format) ?? "自动")
-                                .font(.subheadline.weight(centered ? .bold : .medium).monospacedDigit())
-                                .foregroundStyle(centered ? Color.yellow : .white)
+                                .font(.subheadline.weight(.medium).monospacedDigit())
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                                .scaleEffect(centered ? 1.12 : 0.95)
+                                .foregroundStyle(centered ? MeterStyle.amber : MeterStyle.paper)
                                 .frame(width: step, height: 48)
                                 .contentShape(Rectangle())
                         }
@@ -54,7 +56,7 @@ struct ExposureDial: View {
                     ], startPoint: .leading, endPoint: .trailing)
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
             .highPriorityGesture(
                 DragGesture(minimumDistance: 8, coordinateSpace: .global)
                     .updating($translation) { value, state, _ in state = value.translation.width }
@@ -74,7 +76,7 @@ struct ExposureDial: View {
     }
 
     private func select(_ index: Int) {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+        withAnimation(reduceMotion ? nil : MeterStyle.settle) {
             onSelect(stops[index])
         }
     }

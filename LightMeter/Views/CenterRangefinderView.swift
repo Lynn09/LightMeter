@@ -8,7 +8,7 @@ struct CenterRangefinderView: View {
             Rectangle().frame(width: 28, height: 2)
             Rectangle().frame(width: 2, height: 28)
         }
-        .foregroundStyle(isLocked ? Color.orange : .white)
+        .foregroundStyle(isLocked ? MeterStyle.amber : MeterStyle.paper)
         .shadow(color: .black.opacity(0.8), radius: 2, y: 1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -21,7 +21,7 @@ struct DistanceControls: View {
     let isSupported: Bool
     let onToggleLock: () -> Void
 
-    private var tint: Color { reading.isLocked ? .orange : .white.opacity(0.9) }
+    private var tint: Color { reading.isLocked ? MeterStyle.amber : MeterStyle.paper }
     private var distanceText: String {
         reading.meters.map { String(format: "%.2f m", $0) } ?? "— m"
     }
@@ -30,7 +30,7 @@ struct DistanceControls: View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(distanceText)
-                    .font(.system(size: 22, weight: .medium, design: .monospaced))
+                    .font(.system(size: 22, weight: .medium, design: .default))
                     .monospacedDigit()
                 Text(reading.isLocked ? "距离已锁定" : (reading.meters == nil ? status : "实时测距"))
                     .font(.system(size: 11))
@@ -57,7 +57,7 @@ struct DistanceControls: View {
         .foregroundStyle(tint)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+        .background(MeterStyle.line.opacity(0.42), in: RoundedRectangle(cornerRadius: 10))
         .overlay {
             RoundedRectangle(cornerRadius: 10)
                 .stroke(tint.opacity(0.2), lineWidth: 0.5)

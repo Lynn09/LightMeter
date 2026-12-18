@@ -14,23 +14,26 @@ struct ExposureInfoView: View {
             ?? point?.formattedShutterSpeed ?? (hasReading ? viewModel.currentExposure.formattedShutterSpeed : "—")
         HStack(spacing: 0) {
             readout("光圈", value: aperture, locked: viewModel.isApertureLocked, action: onApertureTap)
+            Rectangle().fill(MeterStyle.line).frame(width: 1, height: 40)
             readout("快门", value: shutter, locked: viewModel.lockedShutter != nil, action: onShutterTap)
         }
+        .overlay(alignment: .top) { MeterRule() }
+        .padding(.horizontal, MeterStyle.inset)
     }
 
     private func readout(_ title: String, value: String, locked: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 1) {
+            VStack(spacing: 3) {
                 HStack(spacing: 4) {
                     Text(title)
                     Image(systemName: locked ? "lock.fill" : "chevron.up").font(.caption2)
                 }
-                .font(.caption).foregroundStyle(locked ? Color.yellow : .secondary)
-                Text(value).font(.system(size: 30, weight: .semibold, design: .rounded))
+                .font(MeterStyle.label).foregroundStyle(locked ? MeterStyle.amber : MeterStyle.secondary)
+                Text(value).font(MeterStyle.readout)
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
             }
-            .foregroundStyle(locked ? Color.yellow : .white)
-            .frame(maxWidth: .infinity, minHeight: 58)
+            .foregroundStyle(locked ? MeterStyle.amber : MeterStyle.paper)
+            .frame(maxWidth: .infinity, minHeight: 72)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

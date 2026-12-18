@@ -12,20 +12,20 @@ struct TopToolbar: View {
     var body: some View {
         HStack {
             Button(action: onFilmButtonTap) {
-                HStack(spacing: 10) {
+                HStack(spacing: MeterStyle.gap) {
                     Image(currentFilm.packagingImageName)
-                        .resizable().scaledToFit().frame(width: 34, height: 44)
+                        .resizable().scaledToFit().frame(width: 31, height: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(currentFilm.name).font(.headline)
+                        Text(currentFilm.name).font(.headline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
                         HStack(spacing: 6) {
                             Text(calibration.displayRange(for: currentFilm))
                             if let lockedDistance {
                                 Label(String(format: "%.2f m", lockedDistance), systemImage: "lock.fill")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(MeterStyle.amber)
                                     .accessibilityLabel(String(format: "距离已锁定 %.2f 米", lockedDistance))
                             }
                         }
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(MeterStyle.label).foregroundStyle(MeterStyle.secondary).lineLimit(1).minimumScaleFactor(0.75)
                     }
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down").font(.caption)
                 }
@@ -34,12 +34,14 @@ struct TopToolbar: View {
             .accessibilityHint("展开或收起胶片选择")
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(effectiveISO == currentFilm.iso ? "ISO \(currentFilm.iso)" : "EI \(effectiveISO)").font(.caption).foregroundStyle(.secondary)
+                Text(effectiveISO == currentFilm.iso ? "ISO \(currentFilm.iso)" : "EI \(effectiveISO)").font(MeterStyle.label).foregroundStyle(MeterStyle.secondary).lineLimit(1).minimumScaleFactor(0.75)
                 Text("EV100  \(currentEV.flatMap { $0.isFinite ? String(format: "%.1f", $0) : nil } ?? "—")")
-                    .font(.headline.weight(.semibold)).monospacedDigit()
+                    .font(.headline.weight(.medium)).monospacedDigit()
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .foregroundStyle(MeterStyle.paper)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, MeterStyle.inset)
+        .padding(.vertical, MeterStyle.gap)
     }
 }

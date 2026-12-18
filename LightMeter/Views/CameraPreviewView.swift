@@ -76,8 +76,8 @@ struct CameraPreviewView: View {
                 if mode == .metering {
                     meteringPointsOverlay(in: geometry)
                 } else if mode == .spot {
-                    RoundedRectangle(cornerRadius: 3)
-                        .strokeBorder(isMetering ? Color.yellow : .white, lineWidth: 2)
+                    SpotCorners()
+                        .stroke(isMetering ? MeterStyle.amber : MeterStyle.paper, lineWidth: 1.7)
                         .frame(width: 46, height: 46)
                         .shadow(radius: 2)
                         .allowsHitTesting(false)
@@ -303,5 +303,19 @@ private struct FrozenPreview: View {
             .resizable()
             .frame(width: CGFloat(source.width), height: CGFloat(source.height))
             .transformEffect(frame.transform(image: source, size: size))
+    }
+}
+
+private struct SpotCorners: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for x in [rect.minX, rect.maxX] {
+            for y in [rect.minY, rect.maxY] {
+                path.move(to: CGPoint(x: x + (x == rect.minX ? 10 : -10), y: y))
+                path.addLine(to: CGPoint(x: x, y: y))
+                path.addLine(to: CGPoint(x: x, y: y + (y == rect.minY ? 10 : -10)))
+            }
+        }
+        return path
     }
 }

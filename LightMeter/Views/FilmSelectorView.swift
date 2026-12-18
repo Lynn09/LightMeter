@@ -14,13 +14,13 @@ struct FilmSelectorView: View {
                                 Image(film.packagingImageName)
                                     .resizable().scaledToFit().frame(width: 34, height: 42)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(film.name).font(.subheadline.bold())
+                                    Text(film.name).font(.subheadline.weight(.medium)).foregroundStyle(film == selectedFilm ? MeterStyle.amber : MeterStyle.paper)
                                     Text("ISO \(film.iso) · \(FilmCalibration.load(for: film, defaults: .standard).displayRange(for: film))").font(.caption2)
                                     Text(film.localizedDescription).font(.caption2).foregroundStyle(.secondary)
                                 }
                             }
                             .padding(6)
-                            .background(.white.opacity(film == selectedFilm ? 0.18 : 0.06), in: RoundedRectangle(cornerRadius: 6))
+                            .background(film == selectedFilm ? MeterStyle.amber.opacity(0.14) : MeterStyle.line.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(film == selectedFilm ? .isSelected : [])

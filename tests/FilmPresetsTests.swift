@@ -8,6 +8,9 @@ import Foundation
             ("Gold 200", 200, 2, 8), ("Ultramax 400", 400, 2, 8)
         ]
         precondition(FilmPreset.allPresets.count == 8, "All eight film presets must be restored")
+        precondition(FilmPreset.portra400.simulationProfile == "kodak_portra_400")
+        precondition(FilmPreset.velvia100.simulationProfile == "fujifilm_velvia_100")
+        precondition(FilmPreset.allPresets.compactMap(\.simulationProfile).count == 2)
         for (name, iso, low, high) in expected {
             guard let film = FilmPreset.allPresets.first(where: { $0.name == name }) else { fatalError("Missing \(name)") }
             precondition(film.iso == iso && film.minZone == low && film.maxZone == high, "Incorrect ISO or latitude for \(name)")

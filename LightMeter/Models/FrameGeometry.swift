@@ -53,3 +53,9 @@ struct FinderLens: Sendable, Identifiable, Equatable {
         return valid.max { score($0) < score($1) }
     }
 }
+
+struct FinderRequest: Equatable, Sendable {
+    let gate: FilmGate
+    let mm: Int
+    let preferred: String
+}

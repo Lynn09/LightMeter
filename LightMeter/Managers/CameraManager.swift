@@ -235,6 +235,47 @@ final class CameraManager: NSObject, ObservableObject {
 
     // MARK: - Public Methods
 
+    @Published private(set) var lenses: [FinderLens] = []
+    @Published private(set) var finderStatus = ""
+    @Published private(set) var finderZoom: Double?
+    private var finder: FinderRequest?
+
+    func setFinder(_ request: FinderRequest?, restart: Bool) {
+        guard finder != request else { return }
+        finder = request
+        finderStatus = ""
+        finderZoom = nil
+        guard hasPermission, !lenses.isEmpty else { return }
+        let previous = rangefinder
+        stopSession()
+        if previous.isLocked { rangefinder = previous }
+        supportsLiDAR = false
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            self.session.beginConfiguration()
+            self.session.inputs.forEach { self.session.removeInput($0) }
+            self.session.outputs.forEach { self.session.removeOutput($0) }
+            self.videoDeviceInput = nil
+            self.depthReceiver = nil
+            self.depthDataOutput = nil
+            self.setVideoOutput(nil)
+            self.session.commitConfiguration()
+        }
+        if restart {
+            configureSession()
+            startSession()
+        }
+    }
+
+    nonisolated private static func describe(_ device: AVCaptureDevice) -> FinderLens {
+        let format = device.activeFormat
+        let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+        let name = device.deviceType == .builtInTelephotoCamera ? "长焦" :
+            device.deviceType == .builtInUltraWideCamera ? "超广角" : "广角"
+        return FinderLens(id: device.uniqueID, name: name, width: Int(size.width), height: Int(size.height),
+                          horizontalFOV: Double(format.videoFieldOfView), maxZoom: Double(device.maxAvailableVideoZoomFactor))
+    }
+
     /// 请求相机权限
     func requestPermission() async {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
@@ -345,6 +386,7 @@ final class CameraManager: NSObject, ObservableObject {
 
     /// 配置相机会话
     private func configureSession() {
+        let request = finder
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
             // Permission checks and foreground transitions may configure more than once.
@@ -361,7 +403,13 @@ final class CameraManager: NSObject, ObservableObject {
 
             // 添加视频输入
             do {
-                try self.addVideoInput()
+                let devices = AVCaptureDevice.DiscoverySession(
+                    deviceTypes: [.builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera],
+                    mediaType: .video, position: .back).devices
+                let options = devices.map(Self.describe)
+                Task { @MainActor in self.lenses = options }
+                let choice = request.flatMap { FinderLens.choose(options, gate: $0.gate, mm: $0.mm, preferred: $0.preferred) }
+                try self.addVideoInput(allowLiDAR: request == nil, physical: devices.first { $0.uniqueID == choice?.id }, request: request)
                 try self.addVideoDataOutput()
                 self.addDepthDataOutputIfSupported()
                 #if DEBUG
@@ -375,7 +423,7 @@ final class CameraManager: NSObject, ObservableObject {
                 self.setVideoOutput(nil)
                 // A depth configuration failure must not disable the regular camera.
                 do {
-                    try self.addVideoInput(allowLiDAR: false)
+                    try self.addVideoInput(allowLiDAR: false, request: request)
                     try self.addVideoDataOutput()
                     Task { @MainActor in
                         self.supportsLiDAR = false
@@ -642,7 +690,7 @@ final class CameraManager: NSObject, ObservableObject {
     }
 
     /// 添加视频输入
-    nonisolated private func addVideoInput(allowLiDAR: Bool = true) throws {
+    nonisolated private func addVideoInput(allowLiDAR: Bool = true, physical: AVCaptureDevice? = nil, request: FinderRequest? = nil) throws {
         // 获取后置摄像头
         let lidar = allowLiDAR ? AVCaptureDevice.default(.builtInLiDARDepthCamera, for: .video, position: .back) : nil
         let depthVideoFormat = lidar?.formats.last {
@@ -656,7 +704,7 @@ final class CameraManager: NSObject, ObservableObject {
                 }
                 && CMFormatDescriptionGetMediaSubType($0.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         }
-        guard let videoDevice = (depthVideoFormat == nil ? nil : lidar)
+        guard let videoDevice = physical ?? (depthVideoFormat == nil ? nil : lidar)
                 ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
             throw CameraError.deviceNotFound
         }
@@ -682,7 +730,19 @@ final class CameraManager: NSObject, ObservableObject {
             }
             videoDevice.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
             videoDevice.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
-            videoDevice.videoZoomFactor = 1
+        }
+        let lens = Self.describe(videoDevice)
+        let target = request.map { lens.zoom(gate: $0.gate, mm: $0.mm) } ?? 1
+        let zoom = min(videoDevice.maxAvailableVideoZoomFactor, max(videoDevice.minAvailableVideoZoomFactor, target))
+        videoDevice.videoZoomFactor = zoom
+        if let request {
+            let status = target < zoom ? "视角不足 · 试更长焦距" :
+                target > zoom ? "变焦不足 · 试更短焦距" : lens.name + String(format: " %.2f×", zoom)
+            Task { @MainActor in
+                guard self.finder == request else { return }
+                self.finderZoom = zoom
+                self.finderStatus = status
+            }
         }
 
         // 设置曝光模式为自动（支持连续自动曝光）

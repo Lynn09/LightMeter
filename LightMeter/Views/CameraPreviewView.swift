@@ -212,6 +212,25 @@ private class VideoPreviewView: UIView {
         }
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let scene = window?.windowScene, let connection = videoPreviewLayer.connection else { return }
+        let orientation: UIInterfaceOrientation
+        if #available(iOS 26, *) { orientation = scene.effectiveGeometry.interfaceOrientation }
+        else { orientation = scene.interfaceOrientation }
+        let angle: CGFloat
+        switch orientation {
+        case .landscapeLeft: angle = 180
+        case .landscapeRight: angle = 0
+        case .portraitUpsideDown: angle = 270
+        default: angle = 90
+        }
+        if #available(iOS 17, *), connection.videoRotationAngle != angle,
+           connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
+        }
+    }
+
     /// 配置视频重力为填满模式
     func configureVideoGravity() {
         videoPreviewLayer.videoGravity = .resizeAspectFill

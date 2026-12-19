@@ -57,6 +57,15 @@ struct MainMeteringView: View {
                        selected: selectedZone)
     }
 
+    @AppStorage("finder.enabled") private var framing = false
+    @AppStorage("finder.lens") private var preferredLens = ""
+    private var gate: FilmGate {
+        FilmGate.allCases.first { $0.dimensions.circle == circle } ?? .small
+    }
+    private var finder: FinderRequest? {
+        framing && isMeteringMode ? FinderRequest(gate: gate, mm: focalLength, preferred: preferredLens) : nil
+    }
+
     private var viewfinder: some View {
         VStack(spacing: 0) {
             TopToolbar(currentFilm: viewModel.selectedFilm,
@@ -74,47 +83,51 @@ struct MainMeteringView: View {
                 if !isMeteringMode { Label("激光测距", systemImage: "ruler").font(.headline) }
             }
 
-            CameraPreviewView(
-                session: cameraManager.session,
-                meteringPoints: viewModel.meteringPoints,
-                selectedPointId: viewModel.selectedPointId,
-                onTap: { location in
-                    measure(at: location)
-                },
-                onPointTap: { point in
-                    expandedControl = nil
-                    viewModel.selectPoint(id: point.id)
-                },
-                mode: viewModel.mode,
-                isDistanceLocked: cameraManager.rangefinder.isLocked,
-                cameraError: cameraManager.error?.localizedDescription,
-                onRetryCamera: {
-                    cameraManager.stopSession()
-                    Task {
-                        await cameraManager.requestPermission()
-                        if scenePhase != .background { cameraManager.startSession() }
-                    }
-                },
-                isSessionRunning: cameraManager.isRunning,
-                previewRevision: cameraManager.previewRevision,
-                onPreviewStateChange: { cameraManager.previewDidChange($0) },
-                onPreviewLayerAvailable: { cameraManager.registerPreviewLayer($0) },
-                isMetering: isMeteringMode && cameraManager.isMetering,
-                meteringMessage: isMeteringMode ? cameraManager.meteringMessage : nil,
-                previewCompensation: viewModel.previewCompensation,
-                assistDisplay: cameraManager.assistDisplay,
-                frozen: showingFrozen ? frozen : nil, assistMode: assistMode
-            )
-            .frame(maxHeight: .infinity)
-            .overlay {
-                if let map = zoneMap, cameraManager.error == nil {
-                    ZoneMeteringOverlay(divisions: viewModel.zoneDivisions, map: map,
-                                        calibration: viewModel.filmCalibration) { index in
-                        selectedZone = selectedZone == index ? nil : index
+            FinderLayout(ratio: finder.map { CGFloat($0.gate.aspect(portrait: !compact)) }) {
+                CameraPreviewView(
+                    session: cameraManager.session,
+                    meteringPoints: viewModel.meteringPoints,
+                    selectedPointId: viewModel.selectedPointId,
+                    onTap: { location in
+                        measure(at: location)
+                    },
+                    onPointTap: { point in
                         expandedControl = nil
+                        viewModel.selectPoint(id: point.id)
+                    },
+                    mode: viewModel.mode,
+                    isDistanceLocked: cameraManager.rangefinder.isLocked,
+                    cameraError: cameraManager.error?.localizedDescription,
+                    onRetryCamera: {
+                        cameraManager.stopSession()
+                        Task {
+                            await cameraManager.requestPermission()
+                            if scenePhase != .background { cameraManager.startSession() }
+                        }
+                    },
+                    isSessionRunning: cameraManager.isRunning,
+                    previewRevision: cameraManager.previewRevision,
+                    onPreviewStateChange: { cameraManager.previewDidChange($0) },
+                    onPreviewLayerAvailable: { cameraManager.registerPreviewLayer($0) },
+                    isMetering: isMeteringMode && cameraManager.isMetering,
+                    meteringMessage: isMeteringMode ? cameraManager.meteringMessage : nil,
+                    previewCompensation: viewModel.previewCompensation,
+                    assistDisplay: cameraManager.assistDisplay,
+                    frozen: showingFrozen ? frozen : nil, assistMode: assistMode
+                )
+                .frame(maxHeight: .infinity)
+                .overlay {
+                    if let map = zoneMap, cameraManager.error == nil {
+                        ZoneMeteringOverlay(divisions: viewModel.zoneDivisions, map: map,
+                                            calibration: viewModel.filmCalibration) { index in
+                            selectedZone = selectedZone == index ? nil : index
+                            expandedControl = nil
+                        }
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black)
             .onAppear { updateAssist() }
             .onChange(of: needsZoneReading) { _ in updateZoneSampling() }
             .onChange(of: viewModel.zoneDivisions) { _ in selectedZone = nil; updateZoneSampling() }
@@ -184,6 +197,7 @@ struct MainMeteringView: View {
                 }
             }
             .task {
+                cameraManager.setFinder(finder, restart: false)
                 await cameraManager.requestPermission()
                 guard !Task.isCancelled else { return }
                 // Initial appearance and permission sheets may still report .inactive.
@@ -218,6 +232,14 @@ struct MainMeteringView: View {
                 tab("测光", distance: false)
                 tab("测距", distance: true)
                 Spacer()
+                if finder != nil && selectedZone == nil {
+                    Button { showSettings = true } label: {
+                        VStack(spacing: 1) {
+                            Text("\(gate.rawValue) · \(focalLength) mm")
+                            Text(cameraManager.finderStatus).foregroundStyle(MeterStyle.secondary)
+                        }.font(MeterStyle.label).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
                 if let map = zoneMap, let index = map.selected {
                     let cell = map.cells[index]
                     Button { selectedZone = nil } label: {
@@ -267,6 +289,9 @@ struct MainMeteringView: View {
         .background(MeterStyle.body.ignoresSafeArea())
         .tint(MeterStyle.amber)
         .task { await history.load() }
+        .onChange(of: finder) { request in
+            cameraManager.setFinder(request, restart: scenePhase == .active)
+        }
         .sheet(isPresented: $showHistory) {
             NavigationStack {
                 ReadingHistoryView(history: history)
@@ -601,16 +626,31 @@ struct MainMeteringView: View {
                 FilmCalibrationView(film: viewModel.selectedFilm, calibration: $viewModel.filmCalibration)
                 Section("相机与镜头") {
                     Toggle("仅使用整档", isOn: Binding(get: { viewModel.fullStops }, set: viewModel.setFullStops))
-                    Picker("镜头焦距", selection: $focalLength) {
-                        ForEach([21, 24, 28, 35, 40, 45, 50, 55, 75, 80, 85, 90, 105, 135, 150, 200], id: \.self) {
-                            Text("\($0) mm").tag($0)
+                    Group {
+                        Toggle("画幅预览", isOn: $framing)
+                        Picker("胶片画幅", selection: $circle) {
+                            ForEach(FilmGate.allCases, id: \.self) { format in
+                                Text(format.rawValue).tag(format.dimensions.circle)
+                            }
+                        }
+                        Picker("镜头焦距", selection: $focalLength) {
+                            ForEach([21, 24, 28, 35, 40, 45, 50, 55, 75, 80, 85, 90, 105, 135, 150, 200], id: \.self) {
+                                Text("\($0) mm").tag($0)
+                            }
+                        }
+                        if framing {
+                            Picker("手机镜头", selection: $preferredLens) {
+                                Text("自动").tag("")
+                                ForEach(cameraManager.lenses) { lens in Text(lens.name).tag(lens.id) }
+                            }
+                            let angles = gate.angles(mm: Double(focalLength), portrait: !compact)
+                            Text(String(format: "目标视角 %.1f° × %.1f°", angles.horizontal, angles.vertical))
+                            Text(cameraManager.finderStatus)
                         }
                     }
-                    Picker("画幅 · 弥散圈", selection: $circle) {
-                        Text("135 · 0.03 mm").tag(0.03)
-                        Text("6×6 · 0.05 mm").tag(0.05)
-                        Text("6×7 · 0.06 mm").tag(0.06)
-                        Text("4×5 · 0.10 mm").tag(0.10)
+                    .disabled(spotStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty || history.saving)
+                    if spotStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty {
+                        Button("清空当前测光并调整取景") { clearScene() }
                     }
                 }
                 Section("关于 LightMeter") {
@@ -651,6 +691,11 @@ struct MainMeteringView: View {
         let photo = still.map {
             PreviewPhoto(source: $0.image, viewToSensor: $0.frame.viewToSensor,
                          compensation: viewModel.previewCompensation)
+        }
+        record.filmGate = finder?.gate.rawValue
+        record.finderZoom = finder == nil ? nil : cameraManager.finderZoom
+        if let crop = (still ?? frozen)?.frame.viewToSensor {
+            record.sensorTransform = [crop.a, crop.b, crop.c, crop.d, crop.tx, crop.ty]
         }
         record.presentationTime = (still ?? frozen)?.frame.presentationTime
         record.sessionGeneration = (still ?? frozen)?.frame.sessionGeneration
@@ -726,5 +771,24 @@ private struct FeedbackView: View {
             }
         }
         .navigationTitle("隐私与测试反馈")
+    }
+}
+
+private struct FinderLayout: Layout {
+    let ratio: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var size = bounds.size
+        if let ratio {
+            size.width = min(bounds.width, bounds.height * ratio)
+            size.height = min(bounds.height, bounds.width / ratio)
+        }
+        for view in subviews {
+            view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(size))
+        }
     }
 }

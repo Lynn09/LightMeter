@@ -24,5 +24,8 @@ struct FrameRecord: Codable, Identifiable, Sendable {
     var zoneDivisions: Int?
     var presentationTime: Double?
     var sessionGeneration: Int?
+    var filmGate: String?
+    var finderZoom: Double?
+    var sensorTransform: [Double]?
     var sampledEVs: [Double]?
 }

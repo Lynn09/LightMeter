@@ -135,6 +135,9 @@ private struct ReadingDetail: View {
             Section {
                 ReadingImage(store: history.store, shot: shot, thumbnail: false)
                 Text(shot.settings).font(.headline.monospacedDigit())
+                if let gate = shot.filmGate {
+                    Text("画幅 " + gate + (shot.finderZoom.map { String(format: " · %.2f×", $0) } ?? ""))
+                }
                 Text(String(format: "EV100 %.1f   %+.1f EV   %d mm", shot.ev, shot.adjustment, shot.focalLength))
                 if let nd = shot.ndStops {
                     Text(String(format: "ND %d 档 · 胶片补偿 +%.2f EV · %.2f 秒", nd, shot.filmCorrection ?? 0, shot.shutter))

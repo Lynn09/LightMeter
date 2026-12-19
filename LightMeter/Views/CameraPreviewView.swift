@@ -38,6 +38,7 @@ struct CameraPreviewView: View {
     var assistDisplay: PreviewAssistDisplay?
     var frozen: (frame: ZoneFrame, image: CGImage)?
     var assistMode: PreviewAssist.Mode = .off
+    var simulationKey: String? = nil
 
     // MARK: - Body
 
@@ -58,7 +59,7 @@ struct CameraPreviewView: View {
                         }
                         .overlay {
                             if let assistDisplay, mode != .rangefinder {
-                                PreviewAssistOverlay(display: assistDisplay)
+                                PreviewAssistOverlay(display: assistDisplay, simulationKey: simulationKey, compensation: previewCompensation)
                                     .allowsHitTesting(false)
                                     .accessibilityHidden(true)
                             }
@@ -67,7 +68,9 @@ struct CameraPreviewView: View {
                     Color.black
                 }
                 if let frozen {
-                    FrozenPreview(frame: frozen.frame, image: frozen.image, mode: assistMode, compensation: previewCompensation)
+                    FrozenPreview(frame: frozen.frame, image: frozen.image, mode: assistMode,
+                                  compensation: previewCompensation, simulationKey: simulationKey)
+                        .id(ObjectIdentifier(frozen.frame))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -273,17 +276,27 @@ private class VideoPreviewView: UIView {
 
 private struct PreviewAssistOverlay: View {
     @ObservedObject var display: PreviewAssistDisplay
+    let simulationKey: String?
+    let compensation: Double
 
     var body: some View {
         GeometryReader { _ in
+            if let film = display.simulation, film.key == simulationKey, film.compensation == compensation {
+                // Opaque render replaces the fallback exposure approximation underneath.
+                mapped(film.image, transform: film.transform)
+            }
             if let frame = display.frame {
-                Image(decorative: frame.image, scale: 1)
-                    .resizable()
-                    .interpolation(.none)
-                    .frame(width: CGFloat(frame.image.width), height: CGFloat(frame.image.height))
-                    .transformEffect(frame.transform)
+                mapped(frame.image, transform: frame.transform)
             }
         }
+    }
+
+    private func mapped(_ image: CGImage, transform: CGAffineTransform) -> some View {
+        Image(decorative: image, scale: 1)
+            .resizable()
+            .interpolation(.none)
+            .frame(width: CGFloat(image.width), height: CGFloat(image.height))
+            .transformEffect(transform)
     }
 }
 
@@ -292,28 +305,42 @@ private struct FrozenPreview: View {
     let image: CGImage
     let mode: PreviewAssist.Mode
     let compensation: Double
+    let simulationKey: String?
     private struct Rendering: Equatable {
         let mode: PreviewAssist.Mode
         let compensation: Double
+        let key: String?
     }
-    @State private var overlay: CGImage?
+    @State private var rendered: (settings: Rendering, simulation: CGImage?, overlay: CGImage?)?
 
     var body: some View {
+        let request = Rendering(mode: mode, compensation: compensation, key: simulationKey)
         GeometryReader { proxy in
             Color.black
-            mapped(image, size: proxy.size)
-            (compensation > 0 ? Color.white : Color.black)
-                .opacity(ExposureCalculator.previewOverlayOpacity(stops: compensation))
-            if let overlay { mapped(overlay, size: proxy.size) }
+            if rendered?.settings == request, let simulation = rendered?.simulation {
+                mapped(simulation, size: proxy.size)
+            } else {
+                mapped(image, size: proxy.size)
+                (compensation > 0 ? Color.white : Color.black)
+                    .opacity(ExposureCalculator.previewOverlayOpacity(stops: compensation))
+            }
+            if rendered?.settings == request, let overlay = rendered?.overlay {
+                mapped(overlay, size: proxy.size)
+            }
         }
-        .task(id: Rendering(mode: mode, compensation: compensation)) {
-            overlay = nil
-            guard mode != .off else { return }
-            let settings = PreviewAssist(mode: mode, compensation: compensation)
-            let result = await Task.detached(priority: .userInitiated) { [frame] in
-                frame.overlay(settings)
+        .task(id: request) {
+            guard request.mode != .off || request.key != nil else {
+                rendered = nil
+                return
+            }
+            let result = await Task.detached(priority: .userInitiated) { [frame, image] in
+                let film = request.key.flatMap {
+                    FilmRenderer.render(image, key: $0, compensation: request.compensation)
+                }
+                let settings = PreviewAssist(mode: request.mode, compensation: request.compensation)
+                return (film, request.mode == .off ? nil : frame.overlay(settings))
             }.value
-            if !Task.isCancelled { overlay = result }
+            if !Task.isCancelled { rendered = (request, result.0, result.1) }
         }
     }
 

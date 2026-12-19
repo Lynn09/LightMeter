@@ -1,8 +1,10 @@
 import AVFoundation
 import Combine
+import VideoToolbox
 
 @MainActor
 final class PreviewAssistDisplay: ObservableObject {
+    @Published var simulation: (image: CGImage, transform: CGAffineTransform, key: String, compensation: Double)?
     @Published var frame: (image: CGImage, transform: CGAffineTransform, time: TimeInterval)?
 }
 
@@ -122,6 +124,40 @@ final class CameraManager: NSObject, ObservableObject {
         }
     }
 
+    // One in-flight image, separate from the raw EV sampler and warning overlay.
+    private struct Simulation: Sendable, Equatable {
+        let key: String
+        let compensation: Double
+    }
+    nonisolated private let simulationQueue = DispatchQueue(label: "com.lightmeter.preview.film", qos: .userInitiated)
+    nonisolated(unsafe) private var simulation: Simulation?
+    nonisolated(unsafe) private var simulationBusy = false
+    nonisolated(unsafe) private var simulationGeneration = 0
+
+    func configureSimulation(key: String?, compensation: Double) {
+        let next = key.map { Simulation(key: $0, compensation: compensation) }
+        let changed = frameLock.withLock {
+            guard simulation != next else { return false }
+            simulation = next
+            simulationGeneration += 1
+            return true
+        }
+        if changed { assistDisplay.simulation = nil }
+    }
+
+    private func displaySimulation(_ image: CGImage?, settings: Simulation, generation: Int, timing: FrameTiming) {
+        let current = frameLock.withLock {
+            simulationBusy = false
+            return generation == simulationGeneration &&
+                timing.isCurrent(generation: sessionGeneration, now: ProcessInfo.processInfo.systemUptime, maxAge: 0.5)
+        }
+        guard current, isRunning, let image, let transform = previewTransform(image) else {
+            assistDisplay.simulation = nil
+            return
+        }
+        assistDisplay.simulation = (image, transform, settings.key, settings.compensation)
+    }
+
     let assistDisplay = PreviewAssistDisplay()
     nonisolated private let assistQueue = DispatchQueue(label: "com.lightmeter.preview.assist")
     nonisolated(unsafe) private var assist: PreviewAssist?
@@ -197,7 +233,12 @@ final class CameraManager: NSObject, ObservableObject {
             zoneFrame = zones
             if zones.reading.isStable && meteringMessage != nil { meteringMessage = nil }
         }
-        guard let image, let layer = registeredPreviewLayer, !layer.bounds.isEmpty else { return }
+        guard let image, let transform = previewTransform(image) else { return }
+        assistDisplay.frame = (image, transform, time)
+    }
+
+    private func previewTransform(_ image: CGImage) -> CGAffineTransform? {
+        guard let layer = registeredPreviewLayer, !layer.bounds.isEmpty else { return nil }
 
         // Map the sensor axes through the preview's rotation and aspect-fill crop.
         let origin = layer.layerPointConverted(fromCaptureDevicePoint: .zero)
@@ -207,7 +248,7 @@ final class CameraManager: NSObject, ObservableObject {
         let transform = CGAffineTransform(a: (x.x - origin.x) / w, b: (x.y - origin.y) / w,
                                           c: (y.x - origin.x) / h, d: (y.y - origin.y) / h,
                                           tx: origin.x, ty: origin.y)
-        assistDisplay.frame = (image, transform, time)
+        return transform
     }
 
     @Published private(set) var isMetering = false
@@ -360,6 +401,7 @@ final class CameraManager: NSObject, ObservableObject {
             assistGeneration += 1
         }
         assistDisplay.frame = nil
+        assistDisplay.simulation = nil
         #if DEBUG
         print("[LightMeter camera] stop requested")
         #endif
@@ -775,6 +817,9 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             frameLock.unlock()
             return
         }
+        let film = simulationBusy ? nil : simulation
+        let filmGeneration = simulationGeneration
+        if film != nil { simulationBusy = true }
         let request = spotRequest
         let sessionID = sessionGeneration
         let isFirstFrame = lastFrameTime == nil
@@ -789,7 +834,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             nextAssistTime = now + 0.1
         }
         frameLock.unlock()
-        guard request != nil || shouldAnalyze || isFirstFrame else { return }
+        guard film != nil || request != nil || shouldAnalyze || isFirstFrame else { return }
         let timing = FrameTiming(presentationTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds,
                                  deliveredAt: now, sessionGeneration: sessionID)
         let device = request != nil || (shouldAnalyze && transform != nil)
@@ -826,6 +871,19 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
                 let image = settings?.render(buffer)
                 Task { @MainActor [weak self, reading] in
                     self?.displayAssist(image, zones: reading, generation: generation, time: now)
+                }
+            })
+        }
+        if let film {
+            simulationQueue.async(execute: DispatchWorkItem { [weak self] in
+                let image: CGImage? = autoreleasepool {
+                    var source: CGImage?
+                    guard VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &source) == noErr,
+                          let source else { return nil }
+                    return FilmRenderer.render(source, key: film.key, compensation: film.compensation)
+                }
+                Task { @MainActor [weak self] in
+                    self?.displaySimulation(image, settings: film, generation: filmGeneration, timing: timing)
                 }
             })
         }

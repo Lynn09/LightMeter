@@ -34,15 +34,15 @@ swiftc -module-cache-path "$test_dir/module-cache" \
     -o "$test_dir/zone-tests"
 "$test_dir/zone-tests"
 swiftc -module-cache-path "$test_dir/module-cache" \
-    LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewPhoto.swift \
-    tests/PreviewPhotoTests.swift -o "$test_dir/photo-tests"
-"$test_dir/photo-tests"
+    LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewPhoto.swift LightMeter/Models/FilmRenderer.swift \
+    -D DEBUG -D FILM_RENDERER_TEST tests/PreviewPhotoTests.swift -o "$test_dir/photo-tests"
+"$test_dir/photo-tests" "$test_dir"
 swiftc -module-cache-path "$test_dir/module-cache" \
     LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewAssist.swift \
     LightMeter/Models/ZoneMeteringReading.swift tests/FrameTimingTests.swift -o "$test_dir/timing-tests"
 "$test_dir/timing-tests"
 swiftc -module-cache-path "$test_dir/module-cache" \
-    LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewPhoto.swift \
+    LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewPhoto.swift LightMeter/Models/FilmRenderer.swift \
     LightMeter/Models/FrameRecord.swift LightMeter/Models/ReadingStore.swift \
     tests/ReadingStoreTests.swift -o "$test_dir/store-tests"
 "$test_dir/store-tests"

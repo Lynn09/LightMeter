@@ -9,8 +9,8 @@ import CoreGraphics
                              bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                              provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil,
                              shouldInterpolate: false, intent: .defaultIntent)!
-        func red(_ m: CGAffineTransform, _ ev: Double = 0) throws -> [Int] {
-            let image = try PreviewPhoto(source: source, viewToSensor: m, compensation: ev).render()
+        func red(_ m: CGAffineTransform, _ ev: Double = 0, key: String? = nil) throws -> [Int] {
+            let image = try PreviewPhoto(source: source, viewToSensor: m, compensation: ev, simulationKey: key).render()
             let data = image.dataProvider!.data! as Data
             var result: [Int] = []
             for y in 0..<image.height {
@@ -25,6 +25,34 @@ import CoreGraphics
         precondition(original == (1...24).map { $0 * 10 })
         let darker = try red(.identity, -1)
         precondition(abs(darker.last! - 120) <= 1)
+        #if FILM_RENDERER_TEST
+        let dir = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("LocalLUT")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var cube = [Float]()
+        for b in 0...32 {
+            for g in 0...32 {
+                for r in 0...32 {
+                    cube.append(contentsOf: [Float(r)/32, Float(g)/32, Float(b)/32, 1])
+                }
+            }
+        }
+        let key = "kodak_portra_400"
+        try cube.withUnsafeBytes { Data($0) }.write(to: dir.appendingPathComponent(key + ".bin"))
+        cube[0] = .nan
+        try cube.withUnsafeBytes { Data($0) }.write(to: dir.appendingPathComponent("fujifilm_velvia_100.bin"))
+        precondition(FilmRenderer.available(key))
+        precondition(!FilmRenderer.available("fujifilm_velvia_100"))
+        precondition(!FilmRenderer.available("../kodak_portra_400"))
+        precondition(FilmRenderer.render(source, key: key, compensation: .infinity) == nil)
+        let invalid = try? red(.identity, key: "fujifilm_velvia_100")
+        precondition(invalid == nil)
+        let rendered = try red(portrait, key: key)
+        precondition(rendered.count == actual.count && zip(rendered, actual).allSatisfy { abs($0 - $1) <= 1 })
+        let under = try red(.identity, -1, key: key)
+        let over = try red(.identity, 1, key: key)
+        precondition(abs(under[11] - 86) <= 1 && abs(over[11] - 165) <= 1)
+        precondition(over.last == 255)
+        #endif
         print("PreviewPhotoTests passed")
     }
 }

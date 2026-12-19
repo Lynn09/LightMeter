@@ -6,6 +6,7 @@ struct PreviewPhoto: Sendable {
     let source: CGImage
     let viewToSensor: CGAffineTransform
     let compensation: Double
+    var simulationKey: String? = nil
 
     func render() throws -> CGImage {
         let w = CGFloat(source.width), h = CGFloat(source.height)
@@ -29,6 +30,12 @@ struct PreviewPhoto: Sendable {
         canvas.scaleBy(x: 1, y: -1)
         canvas.draw(source, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         canvas.restoreGState()
+        if let simulationKey {
+            guard let crop = canvas.makeImage(),
+                  let rendered = FilmRenderer.render(crop, key: simulationKey, compensation: compensation)
+            else { throw CocoaError(.fileWriteUnknown) }
+            return rendered
+        }
         let opacity = ExposureCalculator.previewOverlayOpacity(stops: compensation)
         if opacity > 0 {
             canvas.setFillColor(gray: compensation > 0 ? 1 : 0, alpha: opacity)

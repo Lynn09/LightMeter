@@ -177,3 +177,84 @@ actor ReadingStore {
         return image
     }
 }
+
+struct FilmScan: Identifiable, Codable, Sendable, Equatable {
+    let id: UUID
+    let imported: Date
+    let bytes: Int64
+    var alignment = Alignment()
+
+    struct Alignment: Codable, Sendable, Equatable {
+        // Fractions of the comparison canvas survive screen size changes.
+        var x = 0.0
+        var y = 0.0
+        var scale = 1.0
+    }
+}
+
+extension ReadingStore {
+    private func scanFolder(_ record: UUID, _ scan: UUID) -> URL {
+        location(record).appendingPathComponent("scan-" + scan.uuidString)
+    }
+
+    func scans(_ id: UUID) throws -> [FilmScan] {
+        try prepare()
+        let folders = try files.contentsOfDirectory(at: location(id), includingPropertiesForKeys: nil)
+        return try folders.filter { $0.lastPathComponent.hasPrefix("scan-") }.map { folder in
+            let data = try Data(contentsOf: folder.appendingPathComponent("scan.json"))
+            let scan = try JSONDecoder().decode(FilmScan.self, from: data)
+            guard scanFolder(id, scan.id).lastPathComponent == folder.lastPathComponent else { throw CocoaError(.fileReadCorruptFile) }
+            return scan
+        }.sorted { $0.imported < $1.imported }
+    }
+
+    func importScan(_ id: UUID, data: Data) throws -> FilmScan {
+        try prepare()
+        _ = try read(id)
+        try Task.checkCancellation()
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                       kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: 4096] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = CGImageSourceGetType(source) as String?,
+              ["public.jpeg", "public.png", "public.heic", "public.heif"].contains(type),
+              CGImageSourceGetStatus(source) == .statusComplete,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        let stage = temporary()
+        try files.createDirectory(at: stage, withIntermediateDirectories: false)
+        do {
+            let photo = stage.appendingPathComponent("scan.jpg")
+            try encode(image, to: photo)
+            let bytes = try photo.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            let scan = FilmScan(id: UUID(), imported: Date(), bytes: Int64(bytes))
+            try JSONEncoder().encode(scan).write(to: stage.appendingPathComponent("scan.json"))
+            try Task.checkCancellation()
+            try files.moveItem(at: stage, to: scanFolder(id, scan.id))
+            return scan
+        } catch {
+            try? files.removeItem(at: stage)
+            throw error
+        }
+    }
+
+    func scanImage(_ id: UUID, scan: UUID) throws -> CGImage {
+        try prepare()
+        return try decode(scanFolder(id, scan).appendingPathComponent("scan.jpg"))
+    }
+
+    func align(_ id: UUID, scan: UUID, to value: FilmScan.Alignment) throws {
+        guard abs(value.x) <= 1, abs(value.y) <= 1, (0.5...4).contains(value.scale),
+              var item = try scans(id).first(where: { $0.id == scan })
+        else { throw CocoaError(.fileWriteInvalidFileName) }
+        item.alignment = value
+        try JSONEncoder().encode(item).write(to: scanFolder(id, scan).appendingPathComponent("scan.json"), options: .atomic)
+    }
+
+    func removeScan(_ id: UUID, scan: UUID) throws {
+        try prepare()
+        let trash = temporary()
+        try files.moveItem(at: scanFolder(id, scan), to: trash)
+        try files.removeItem(at: trash)
+    }
+}

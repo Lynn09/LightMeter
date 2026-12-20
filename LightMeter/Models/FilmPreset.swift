@@ -17,8 +17,13 @@ struct FilmPreset: Identifiable, Equatable, Hashable {
 
     var simulationProfile: String? {
         switch packagingImageName {
-        case "film_pack_portra_400": "kodak_portra_400"
         case "film_pack_velvia_100": "fujifilm_velvia_100"
+        case "film_pack_provia_100f": "fujifilm_provia_100f"
+        case "film_pack_ektachrome": "kodak_ektachrome_100"
+        case "film_pack_portra_160": "kodak_portra_160"
+        case "film_pack_portra_400": "kodak_portra_400"
+        case "film_pack_gold_200": "kodak_gold_200"
+        case "film_pack_ultramax_400": "kodak_ultramax_400"
         default: nil
         }
     }

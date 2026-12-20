@@ -28,11 +28,7 @@ enum FilmRenderer {
 
     private static func cube(_ key: String) -> Data? {
         #if DEBUG
-        switch key {
-        case "kodak_portra_400": return portra
-        case "fujifilm_velvia_100": return velvia
-        default: return nil
-        }
+        return cubes[key]
         #else
         return nil
         #endif
@@ -42,8 +38,15 @@ enum FilmRenderer {
     private static let dimension = 33
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
     private static let context = CIContext(options: [.workingColorSpace: space, .cacheIntermediates: false])
-    private static let portra = load("kodak_portra_400")
-    private static let velvia = load("fujifilm_velvia_100")
+    private static let cubes: [String: Data] = {
+        let profiles = [
+            "fujifilm_velvia_100", "fujifilm_provia_100f", "kodak_ektachrome_100",
+            "kodak_portra_160", "kodak_portra_400", "kodak_gold_200", "kodak_ultramax_400"
+        ]
+        var tables: [String: Data] = [:]
+        for key in profiles { tables[key] = load(key) }
+        return tables
+    }()
 
     private static func load(_ key: String) -> Data? {
         #if FILM_RENDERER_TEST

@@ -12,7 +12,11 @@ source_dir="$4"
 stage="$(mktemp -d "${TMPDIR:-/tmp}/LightMeter-local.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/LocalLUT"
-for profile in kodak_portra_400 fujifilm_velvia_100; do
+profiles=(kodak_portra_400 fujifilm_velvia_100)
+for extra in fujifilm_provia_100f kodak_ektachrome_100 kodak_portra_160 kodak_gold_200 kodak_ultramax_400; do
+  if [[ -f "$source_dir/$extra.bin" ]]; then profiles+=("$extra"); fi
+done
+for profile in "${profiles[@]}"; do
   file="$source_dir/$profile.bin"
   if [[ ! -f "$file" || $(stat -f %z "$file") != $((33 * 33 * 33 * 4 * 4)) ]]; then
     echo "Missing or invalid 33³ RGBA float table: $file" >&2
@@ -28,4 +32,4 @@ else
   xcrun devicectl device copy to --timeout 30 --device "$id" --domain-type appDataContainer \
     --domain-identifier "$bundle" --source "$stage/LocalLUT" --destination Documents/LocalLUT
 fi
-echo "Relaunch the Debug app to load the local profiles."
+echo "Copied ${#profiles[@]} profiles. Relaunch the Debug app to load the local profiles."

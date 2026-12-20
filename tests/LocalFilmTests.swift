@@ -23,8 +23,16 @@ import CoreGraphics
             return data
         }
         var results = Set<Data>()
-        for key in ["kodak_portra_400", "fujifilm_velvia_100"] {
-            precondition(FilmRenderer.available(key), "Missing local table: \\(key)")
+        let directory = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("LocalLUT")
+        let firstPair = ["kodak_portra_400", "fujifilm_velvia_100"]
+        let additions = ["fujifilm_provia_100f", "kodak_ektachrome_100", "kodak_portra_160",
+                         "kodak_gold_200", "kodak_ultramax_400"]
+        let installed = firstPair + additions.filter {
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent($0 + ".bin").path)
+        }
+        precondition(!FilmRenderer.available("fujifilm_velvia_50"))
+        for key in installed {
+            precondition(FilmRenderer.available(key), "Missing or invalid local table: \(key)")
             for ev in [-1.0, 0, 1] {
                 let preview = FilmRenderer.render(source, key: key, compensation: ev)!
                 let photo = try PreviewPhoto(source: source, viewToSensor: .identity,
@@ -33,7 +41,7 @@ import CoreGraphics
                 results.insert(bytes(photo))
             }
         }
-        precondition(results.count == 6)
-        print("LocalFilmTests passed")
+        precondition(results.count == installed.count * 3)
+        print("LocalFilmTests passed (\(installed.count) profiles, \(results.count) renders)")
     }
 }

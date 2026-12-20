@@ -8,9 +8,21 @@ import Foundation
             ("Gold 200", 200, 2, 8), ("Ultramax 400", 400, 2, 8)
         ]
         precondition(FilmPreset.allPresets.count == 8, "All eight film presets must be restored")
-        precondition(FilmPreset.portra400.simulationProfile == "kodak_portra_400")
-        precondition(FilmPreset.velvia100.simulationProfile == "fujifilm_velvia_100")
-        precondition(FilmPreset.allPresets.compactMap(\.simulationProfile).count == 2)
+        struct Catalogue: Decodable {
+            struct Entry: Decodable {
+                let assetKey: String
+                let stock: String?
+            }
+            let candidates: [Entry]
+        }
+        let url = URL(fileURLWithPath: "doc/roadmap/spektrafilm/manifest.json")
+        let catalogue = try! JSONDecoder().decode(Catalogue.self, from: Data(contentsOf: url))
+        precondition(FilmPreset.velvia50.simulationProfile == nil)
+        precondition(Set(FilmPreset.allPresets.compactMap(\.simulationProfile)).count == 7)
+        for film in FilmPreset.allPresets {
+            let entry = catalogue.candidates.first { $0.assetKey == film.packagingImageName }
+            precondition(entry != nil && entry?.stock == film.simulationProfile, "Profile mismatch: \(film.name)")
+        }
         for (name, iso, low, high) in expected {
             guard let film = FilmPreset.allPresets.first(where: { $0.name == name }) else { fatalError("Missing \(name)") }
             precondition(film.iso == iso && film.minZone == low && film.maxZone == high, "Incorrect ISO or latitude for \(name)")

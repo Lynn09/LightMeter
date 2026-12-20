@@ -1,7 +1,55 @@
 import Foundation
 import CoreGraphics
+import ImageIO
 
 @main enum ReadingStoreTests {
+    // White left half becomes the top half with EXIF orientation 6.
+    private static func fixture(_ type: String, orientation: Int = 1) -> Data? {
+        let context = CGContext(data: nil, width: 128, height: 64, bitsPerComponent: 8,
+                                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(gray: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 128, height: 64))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, type as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, context.makeImage()!,
+                                   [kCGImagePropertyOrientation: orientation] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+    }
+
+    private static func verifyScans(_ store: ReadingStore, owner: UUID, other: UUID) async throws {
+        let png = try await store.importScan(owner, data: fixture("public.png")!)
+        let rotated = try await store.importScan(other, data: fixture("public.jpeg", orientation: 6)!)
+        let landscape = try await store.scanImage(owner, scan: png.id)
+        precondition(landscape.width == 128 && landscape.height == 64)
+        do {
+            try await store.removeScan(owner, scan: rotated.id)
+            fatalError("Removed scan through another record")
+        } catch is CocoaError {}
+        try await store.removeScan(owner, scan: png.id)
+        let portrait = try await store.scanImage(other, scan: rotated.id)
+        precondition(portrait.width == 64 && portrait.height == 128)
+        let gray = CGContext(data: nil, width: 64, height: 128, bitsPerComponent: 8,
+                             bytesPerRow: 64, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
+        gray.draw(portrait, in: CGRect(x: 0, y: 0, width: 64, height: 128))
+        let pixels = gray.data!.assumingMemoryBound(to: UInt8.self)
+        precondition(pixels[32 * 64 + 32] > 220 && pixels[96 * 64 + 32] < 35)
+        try await store.removeScan(other, scan: rotated.id)
+
+        if let data = fixture("public.heic") {
+            let heic = try await store.importScan(owner, data: data)
+            let image = try await store.scanImage(owner, scan: heic.id)
+            precondition(image.width == 128 && image.height == 64)
+            try await store.removeScan(owner, scan: heic.id)
+            print("HEIC scan import passed")
+        } else {
+            print("HEIC fixture skipped: platform encoder unavailable")
+        }
+    }
+
     static func main() async throws {
         let fm = FileManager.default
         let suite = UUID().uuidString
@@ -83,6 +131,10 @@ import CoreGraphics
         let remaining = try await reopened.scans(new.id)
         let retained = try await reopened.scanImage(new.id, scan: second.id)
         precondition(remaining.count == 1 && retained.width == 512)
+        try await verifyScans(reopened, owner: new.id, other: legacy.id)
+        let currentScans = try await reopened.scans(new.id)
+        let legacyScans = try await reopened.scans(legacy.id)
+        precondition(currentScans == remaining && legacyScans == other)
         try await reopened.delete(legacy.id)
         do {
             _ = try await reopened.importScan(legacy.id, data: jpeg)

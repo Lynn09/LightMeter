@@ -38,6 +38,7 @@ actor ReadingStore {
         let existing = try read(record.id)
         var updated = record
         updated.hasPhoto = existing.hasPhoto
+        updated.simulationKey = existing.simulationKey
         updated.rollName = existing.rollName
         updated.frameLabel = existing.frameLabel
         try write(updated, to: folder)
@@ -145,6 +146,7 @@ actor ReadingStore {
                 try encode(decode(original, reduced: true), to: staging.appendingPathComponent("thumb.jpg"))
             }
             record.hasPhoto = photo != nil
+            record.simulationKey = photo?.simulationKey
             try write(record, to: staging)
             try files.moveItem(at: staging, to: location(record.id))
             return record

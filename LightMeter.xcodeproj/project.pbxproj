@@ -33,6 +33,7 @@
 		27BF00000000000000000004 /* CameraStartupRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000004 /* CameraStartupRecovery.swift */; };
 		27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000005 /* CameraMeteringReading.swift */; };
 		27BF00000000000000000008 /* PreviewAssist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000008 /* PreviewAssist.swift */; };
+		27BF000000000000000000F2 /* FilmRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F2 /* FilmRenderer.swift */; };
 		27BF000000000000000000F1 /* FrameGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F1 /* FrameGeometry.swift */; };
 		27BF00000000000000000010 /* PreviewPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000010 /* PreviewPhoto.swift */; };
 		27BF0000000000000000000E /* ReadingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000E /* ReadingStore.swift */; };
@@ -71,6 +72,7 @@
 		27AF00000000000000000004 /* CameraStartupRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStartupRecovery.swift; sourceTree = "<group>"; };
 		27AF00000000000000000005 /* CameraMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMeteringReading.swift; sourceTree = "<group>"; };
 		27AF00000000000000000008 /* PreviewAssist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAssist.swift; sourceTree = "<group>"; };
+		27AF000000000000000000F2 /* FilmRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmRenderer.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F1 /* FrameGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameGeometry.swift; sourceTree = "<group>"; };
 		27AF00000000000000000010 /* PreviewPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewPhoto.swift; sourceTree = "<group>"; };
 		27AF0000000000000000000E /* ReadingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingStore.swift; sourceTree = "<group>"; };
@@ -156,6 +158,7 @@
 			children = (
 				27AF00000000000000000005 /* CameraMeteringReading.swift */,
 				27AF00000000000000000008 /* PreviewAssist.swift */,
+				27AF000000000000000000F2 /* FilmRenderer.swift */,
 				27AF000000000000000000F1 /* FrameGeometry.swift */,
 				27AF00000000000000000010 /* PreviewPhoto.swift */,
 				27AF0000000000000000000E /* ReadingStore.swift */,
@@ -235,6 +238,7 @@
 			files = (
 				27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */,
 				27BF00000000000000000008 /* PreviewAssist.swift in Sources */,
+				27BF000000000000000000F2 /* FilmRenderer.swift in Sources */,
 				27BF000000000000000000F1 /* FrameGeometry.swift in Sources */,
 				27BF00000000000000000010 /* PreviewPhoto.swift in Sources */,
 				27BF0000000000000000000E /* ReadingStore.swift in Sources */,

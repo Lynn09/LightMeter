@@ -135,6 +135,12 @@ private struct ReadingDetail: View {
             Section {
                 ReadingImage(store: history.store, shot: shot, thumbnail: false)
                 Text(shot.settings).font(.headline.monospacedDigit())
+                if let key = shot.simulationKey {
+                    Text("胶片模拟 · " + (FilmPreset.allPresets.first { $0.simulationProfile == key }?.name ?? key))
+                        .foregroundStyle(MeterStyle.amber)
+                } else if shot.hasPhoto == true {
+                    Text("原色照片").foregroundStyle(MeterStyle.secondary)
+                }
                 if let gate = shot.filmGate {
                     Text("画幅 " + gate + (shot.finderZoom.map { String(format: " · %.2f×", $0) } ?? ""))
                 }

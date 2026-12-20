@@ -49,8 +49,10 @@ import CoreGraphics
         try await store.updateLabels(new.id, rollName: " Trip ", frameLabel: "12A")
         var bulb = new
         bulb.ndStops = 6
+        bulb.simulationKey = "kodak_portra_400"
         try await store.save(bulb)
         let updated = try await store.load()
+        precondition(updated[0].simulationKey == nil)
         precondition(updated.count == 2 && updated[0].id == new.id && updated[0].hasPhoto == true)
         precondition(updated[0].ndStops == 6 && updated[0].rollName == "Trip" && updated[0].frameLabel == "12A")
         try await store.updateLabels(legacy.id, rollName: " ", frameLabel: nil)

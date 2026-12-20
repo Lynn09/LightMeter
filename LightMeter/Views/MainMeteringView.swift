@@ -36,6 +36,23 @@ struct MainMeteringView: View {
         default: return nil
         }
     }
+    @AppStorage("meter.simulationEnabled") private var simulationEnabled = true
+    @State private var localProfiles: Set<String> = []
+    private var simulationKey: String? {
+        guard isMeteringMode, simulationEnabled, let key = viewModel.selectedFilm.simulationProfile,
+              localProfiles.contains(key) else { return nil }
+        return key
+    }
+
+    private func loadProfiles() async {
+        #if DEBUG
+        let keys = FilmPreset.allPresets.compactMap(\.simulationProfile)
+        localProfiles = await Task.detached(priority: .userInitiated) {
+            Set(keys.filter { FilmRenderer.available($0) })
+        }.value
+        #endif
+    }
+
     @State private var assistMode: PreviewAssist.Mode = .off
     @State private var showBulb = false
     @State private var showSettings = false
@@ -113,7 +130,8 @@ struct MainMeteringView: View {
                     meteringMessage: isMeteringMode ? cameraManager.meteringMessage : nil,
                     previewCompensation: viewModel.previewCompensation,
                     assistDisplay: cameraManager.assistDisplay,
-                    frozen: showingFrozen ? frozen : nil, assistMode: assistMode
+                    frozen: showingFrozen ? frozen : nil, assistMode: assistMode,
+                    simulationKey: simulationKey
                 )
                 .frame(maxHeight: .infinity)
                 .overlay {
@@ -132,13 +150,35 @@ struct MainMeteringView: View {
             .onChange(of: needsZoneReading) { _ in updateZoneSampling() }
             .onChange(of: viewModel.zoneDivisions) { _ in selectedZone = nil; updateZoneSampling() }
             .onAppear { updateZoneSampling() }
+            .task(id: scenePhase) {
+                if scenePhase == .active { await loadProfiles() }
+            }
+            .onChange(of: simulationKey) { _ in updateAssist() }
             .onChange(of: assistMode) { _ in updateAssist() }
             .onChange(of: viewModel.previewCompensation) { _ in updateAssist() }
             .onChange(of: showingFrozen) { _ in updateAssist() }
             .onChange(of: isMeteringMode) { _ in updateAssist() }
             .overlay(alignment: .topLeading) {
                 if isMeteringMode && expandedControl != .film && !cameraManager.isMetering && cameraManager.meteringMessage == nil {
-                    assistButton.padding(8)
+                    HStack(alignment: .top) {
+                        assistButton
+                        Spacer()
+                        if let profile = viewModel.selectedFilm.simulationProfile, localProfiles.contains(profile) {
+                            Button { simulationEnabled.toggle() } label: {
+                                Text(simulationEnabled ? "模拟" : "原色")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(simulationEnabled ? MeterStyle.amber : MeterStyle.paper)
+                                    .frame(width: 50, height: 32)
+                                    .background(MeterStyle.glass, in: Capsule())
+                                    .frame(height: 44, alignment: .top)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("胶片模拟")
+                            .accessibilityValue(simulationEnabled ? "开启" : "关闭")
+                            .accessibilityHint("切换原色与模拟预览，已保存照片保持不变")
+                        }
+                    }.padding(8)
                 }
             }
             .overlay(alignment: .top) {
@@ -333,6 +373,8 @@ struct MainMeteringView: View {
     }
 
     private func updateAssist() {
+        cameraManager.configureSimulation(key: showingFrozen ? nil : simulationKey,
+                                          compensation: viewModel.previewCompensation)
         cameraManager.configureAssist(mode: isMeteringMode && !showingFrozen ? assistMode : .off,
                                       compensation: viewModel.previewCompensation)
     }
@@ -416,13 +458,13 @@ struct MainMeteringView: View {
                     } else if !viewModel.meteringPoints.isEmpty {
                         Text("\(viewModel.zoneCount) 区已锁定 · ↓ 最暗　↑ 最亮 · 点格定位")
                     } else if cameraManager.zoneReading?.isStable == true {
-                        Text("\(viewModel.zoneCount) 区估算 · " + (savePhoto ? "锁定并保存原色照片" : "仅锁定读数与画面"))
+                        Text("\(viewModel.zoneCount) 区估算 · " + (savePhoto ? (simulationKey == nil ? "锁定并保存原色照片" : "锁定并保存模拟照片") : "仅锁定读数与画面"))
                     } else {
                         Text("等待曝光稳定 · 请保持取景")
                     }
                 } else if viewModel.meteringPoints.isEmpty {
                     Text(viewModel.activeMethod == .spot
-                         ? (savePhoto ? "中央测光并拍照 · 原色预览" : "仅测光 · 瞄准中央方框") : "轻点画面添加测光点")
+                         ? (savePhoto ? (simulationKey == nil ? "中央测光并拍照 · 原色预览" : "中央测光并拍照 · 胶片模拟") : "仅测光 · 瞄准中央方框") : "轻点画面添加测光点")
                 } else if spotStill != nil && viewModel.mode == .spot {
                     Text("已定格 · 点击中央键继续取景")
                 } else if let low = viewModel.meteringPoints.map(\.ev).min(),
@@ -612,10 +654,18 @@ struct MainMeteringView: View {
                     NavigationLink("测光记录") { ReadingHistoryView(history: history) }
                     Toggle("测光并拍照", isOn: $savePhoto)
                 } footer: {
-                    Text("单点测光或分区锁定时，自动保存原色取景图和参数到本机。关闭后仅测光。手动多点需单独保存参数。")
+                    Text("单点测光或分区锁定时，自动保存当前取景效果和参数到本机。关闭后仅测光。手动多点需单独保存参数。")
                 }
                 Section("胶片") {
                     Text(viewModel.selectedFilm.name)
+                    #if DEBUG
+                    if let key = viewModel.selectedFilm.simulationProfile, localProfiles.contains(key) {
+                        Toggle("胶片模拟", isOn: $simulationEnabled)
+                    } else {
+                        Text(viewModel.selectedFilm.simulationProfile == nil ? "此胶片暂用原色预览" : "未加载本地色表 · 原色预览")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    #endif
                     Picker("拍摄 EI", selection: Binding(get: { viewModel.effectiveISO }, set: viewModel.setEI)) {
                         ForEach([25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 3200, 6400], id: \.self) {
                             Text(String($0)).tag($0)
@@ -690,7 +740,7 @@ struct MainMeteringView: View {
             id: previous ?? UUID()) else { return }
         let photo = still.map {
             PreviewPhoto(source: $0.image, viewToSensor: $0.frame.viewToSensor,
-                         compensation: viewModel.previewCompensation)
+                         compensation: viewModel.previewCompensation, simulationKey: simulationKey)
         }
         record.filmGate = finder?.gate.rawValue
         record.finderZoom = finder == nil ? nil : cameraManager.finderZoom

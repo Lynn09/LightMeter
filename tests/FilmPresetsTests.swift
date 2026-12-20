@@ -26,7 +26,7 @@ import Foundation
         for (name, iso, low, high) in expected {
             guard let film = FilmPreset.allPresets.first(where: { $0.name == name }) else { fatalError("Missing \(name)") }
             precondition(film.iso == iso && film.minZone == low && film.maxZone == high, "Incorrect ISO or latitude for \(name)")
-            let folder = URL(fileURLWithPath: "LightMeter/Assets.xcassets/\(film.packagingImageName).imageset")
+            let folder = URL(fileURLWithPath: "design/legacy-film-packs/\(film.packagingImageName).imageset")
             let data = try! Data(contentsOf: folder.appendingPathComponent("Contents.json"))
             let catalog = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
             let entries = catalog["images"] as! [[String: Any]]

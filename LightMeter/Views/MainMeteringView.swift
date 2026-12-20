@@ -165,7 +165,7 @@ struct MainMeteringView: View {
                         Spacer()
                         if let profile = viewModel.selectedFilm.simulationProfile, localProfiles.contains(profile) {
                             Button { simulationEnabled.toggle() } label: {
-                                Text(simulationEnabled ? "模拟" : "原色")
+                                Text(simulationEnabled ? (profile == "kodak_ektachrome_100" ? "近似" : "模拟") : "原色")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(simulationEnabled ? MeterStyle.amber : MeterStyle.paper)
                                     .frame(width: 50, height: 32)
@@ -661,6 +661,9 @@ struct MainMeteringView: View {
                     #if DEBUG
                     if let key = viewModel.selectedFilm.simulationProfile, localProfiles.contains(key) {
                         Toggle("胶片模拟", isOn: $simulationEnabled)
+                        if key == "kodak_ektachrome_100" {
+                            Text("近似 Ektachrome 100，未核实乳剂版本。").font(.caption)
+                        }
                     } else {
                         Text(viewModel.selectedFilm.simulationProfile == nil ? "此胶片暂用原色预览" : "未加载本地色表 · 原色预览")
                             .font(.caption).foregroundStyle(.secondary)

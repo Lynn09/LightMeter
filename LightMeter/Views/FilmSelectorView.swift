@@ -11,8 +11,7 @@ struct FilmSelectorView: View {
                     ForEach(FilmPreset.allPresets) { film in
                         Button { onFilmSelected(film) } label: {
                             HStack {
-                                Image(film.packagingImageName)
-                                    .resizable().scaledToFit().frame(width: 34, height: 42)
+                                FilmMarkView(film: film).frame(width: 34, height: 42)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(film.name).font(.subheadline.weight(.medium)).foregroundStyle(film == selectedFilm ? MeterStyle.amber : MeterStyle.paper)
                                     Text("ISO \(film.iso) · \(FilmCalibration.load(for: film, defaults: .standard).displayRange(for: film))").font(.caption2)

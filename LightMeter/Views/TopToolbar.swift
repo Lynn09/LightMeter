@@ -13,8 +13,7 @@ struct TopToolbar: View {
         HStack {
             Button(action: onFilmButtonTap) {
                 HStack(spacing: MeterStyle.gap) {
-                    Image(currentFilm.packagingImageName)
-                        .resizable().scaledToFit().frame(width: 31, height: 40)
+                    FilmMarkView(film: currentFilm).frame(width: 31, height: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(currentFilm.name).font(.headline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
                         HStack(spacing: 6) {

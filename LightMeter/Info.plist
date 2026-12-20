@@ -19,7 +19,7 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSCameraUsageDescription</key>
-	<string>LightMeter 使用相机测光、预览曝光并在支持的设备上测距。开启测光并拍照时，取景照片保存在 App 内，不写入相册或上传。</string>
+	<string>LightMeter 使用相机取景、测光，并在支持的设备上测距。开启「测光并拍照」后，App 会在本机保存取景照片，供你与冲扫照片对比。App 不上传照片，也不写入相册。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

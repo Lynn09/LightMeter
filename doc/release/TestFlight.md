@@ -16,6 +16,8 @@ LightMeter 为使用手动胶片相机的摄影师提供曝光参考。选择胶
 
 八款胶片预设支持单独调整宽容度。根据自己冲扫的包围曝光样片，以三分之一档修正高光和暗部边界。还可以记录每张底片的参数，或用减光镜补偿和 B 门倒计时辅助长曝光。
 
+开启「测光并拍照」后，单点测光或分区锁定会把取景照片和参数保存到本机。冲扫后，在测光记录中导入你选中的照片，手动对齐并滑动分界线比较。关闭「测光并拍照」即可只测光。
+
 实时测光需要相机权限，激光测距需要支持 LiDAR 的设备。分区读数基于手机预览估算，胶片预设为参考值。测试重要场景前，建议用熟悉的测光表和实拍结果校对。
 
 ## TestFlight 测试说明
@@ -32,11 +34,21 @@ LightMeter 为使用手动胶片相机的摄影师提供曝光参考。选择胶
 4. 打开胶卷与器材，调整一款胶片的宽容度。切换胶片后再切回来，确认自定义值没有串用。
 5. 有 LiDAR 的设备请对比卷尺读数。没有 LiDAR 的设备请确认普通测光仍可使用。
 
-遇到问题时，进入「胶卷与器材 → 隐私与测试反馈」复制模板，在 TestFlight 中发送反馈。请注明机型、系统版本和复现步骤，截图请避开人脸和私人信息。
+6. 打开带取景照片的测光记录，导入三张测试冲扫。分别调整两张的缩放与位置，点「保存对齐」。重启后确认每张照片保留各自的对齐设置。
+7. 仅用测试记录验证删除。左滑移除一张冲扫，确认其余副本可用。再删除整条记录，检查其他记录和相册原图都未改变。
+
+遇到问题时，进入「胶卷与器材 → 隐私与测试反馈」复制模板，在 TestFlight 中发送反馈。请注明机型、系统版本和复现步骤，涉及冲扫时请补充照片格式、张数及出错步骤。无需提供原图，截图请避开人脸和私人信息。
 
 ### Beta 审核备注
 
-No account or sign-in is required. Allow camera access on a physical iPhone. Tap the grid icon at the lower right, wait for exposure to settle, and tap the lock to freeze the measured frame. Tap again to resume. LiDAR is optional and used for distance measurement only. Exposure readings are estimates. The app stores user-created shooting records locally.
+No account or sign-in is required. Allow camera access on a physical iPhone. Tap the grid icon at the lower right, wait for exposure to settle, and tap the lock to freeze the measured frame. Tap again to resume. LiDAR is optional and used for distance measurement only. Exposure readings are estimates. In a saved record with a viewfinder photo, use the system photo picker to import scans. Each selected image is stored as a local JPEG copy with its own alignment settings. Swipe to remove a copy or delete the record and its attachments. Neither action changes the originals. The app does not upload photos or records. Device backups may include local data.
+
+### App Store Connect 隐私核对清单
+
+- 相机与深度数据在设备上处理。关闭「测光并拍照」后，新测光不自动存图，已有记录保持不变。
+- 系统照片选择器仅交付用户选中的冲扫图。App 保存长边最多 4096 像素的 JPEG 副本和逐张对齐设置，无需申请完整相册访问权限。
+- 测光记录、取景照片、冲扫副本、对齐设置和偏好保存在本机，按设备设置可能进入系统备份。App 不上传这些数据。删除记录会删除本机关联文件，不能承诺清除既有系统备份。
+- 反馈模板只含版本号和空白问题，复制到本机剪贴板后 10 分钟过期。另行核对用户主动提交的 TestFlight 反馈、截图和诊断信息的处理方式。
 
 ## 提交前核对
 

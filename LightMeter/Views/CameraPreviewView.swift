@@ -203,7 +203,13 @@ private class VideoPreviewView: UIView {
     func connect(_ session: AVCaptureSession, onPreviewStateChange: @escaping (Bool) -> Void) {
         self.onPreviewStateChange = onPreviewStateChange
         if videoPreviewLayer.session !== session {
-            videoPreviewLayer.session = session
+            // AVFoundation can spin the main run loop while adding a preview layer.
+            // Finish SwiftUI's current layout transaction before connecting.
+            DispatchQueue.main.async { [weak self, weak session] in
+                guard let self, let session, self.videoPreviewLayer.session !== session else { return }
+                self.videoPreviewLayer.session = session
+                self.setNeedsLayout()
+            }
         }
         if previewObservation == nil {
             previewObservation = videoPreviewLayer.observe(\.isPreviewing, options: [.initial, .new]) { [weak self] layer, _ in

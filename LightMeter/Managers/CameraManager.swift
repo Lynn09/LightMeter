@@ -373,6 +373,15 @@ final class CameraManager: NSObject, ObservableObject {
         }
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
+            // configureSession runs first on this queue. Never start an empty capture graph.
+            guard self.videoDeviceInput != nil else {
+                Task { @MainActor in
+                    guard self.startupRequestedAt != nil else { return }
+                    self.isRunning = false
+                    if self.error == nil { self.error = .deviceNotFound }
+                }
+                return
+            }
             if !self.session.isRunning {
                 self.frameLock.lock()
                 self.lastFrameTime = nil

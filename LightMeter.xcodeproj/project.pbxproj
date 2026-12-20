@@ -19,6 +19,8 @@
 		6B697BA7CABA9BBD44771C56 /* MeteringPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44659025A2122CFFF06FC7C /* MeteringPoint.swift */; };
 		C8F505A44B5D303E05ADB9C4 /* ExposureCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */; };
 		CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 160944A873C68C8AB79474C6 /* FilmSelectorView.swift */; };
+		27BF000000000000000000F4 /* FilmMarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F4 /* FilmMarkView.swift */; };
+		27BF000000000000000000F3 /* ScanComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F3 /* ScanComparisonView.swift */; };
 		27BF00000000000000000011 /* MeterStyleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000011 /* MeterStyleView.swift */; };
 		27BF0000000000000000000F /* ReadingHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000F /* ReadingHistoryView.swift */; };
 		27BF0000000000000000000B /* ZoneMeteringOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000B /* ZoneMeteringOverlay.swift */; };
@@ -46,6 +48,8 @@
 /* Begin PBXFileReference section */
 		05CC5449066C71C1FEB3A67E /* LightMeter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LightMeter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		160944A873C68C8AB79474C6 /* FilmSelectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmSelectorView.swift; sourceTree = "<group>"; };
+		27AF000000000000000000F4 /* FilmMarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmMarkView.swift; sourceTree = "<group>"; };
+		27AF000000000000000000F3 /* ScanComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanComparisonView.swift; sourceTree = "<group>"; };
 		27AF00000000000000000011 /* MeterStyleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeterStyleView.swift; sourceTree = "<group>"; };
 		27AF0000000000000000000F /* ReadingHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingHistoryView.swift; sourceTree = "<group>"; };
 		27AF0000000000000000000B /* ZoneMeteringOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneMeteringOverlay.swift; sourceTree = "<group>"; };
@@ -91,6 +95,8 @@
 				59A159C394AA47B93E3EA360 /* CameraPreviewView.swift */,
 				FB7F154D4A143F8CB91C3796 /* ExposureInfoView.swift */,
 				160944A873C68C8AB79474C6 /* FilmSelectorView.swift */,
+				27AF000000000000000000F4 /* FilmMarkView.swift */,
+				27AF000000000000000000F3 /* ScanComparisonView.swift */,
 				27AF00000000000000000011 /* MeterStyleView.swift */,
 				27AF0000000000000000000F /* ReadingHistoryView.swift */,
 				27AF0000000000000000000B /* ZoneMeteringOverlay.swift */,
@@ -255,6 +261,8 @@
 				F9C612DF6166805EFB782EF1 /* ExposureInfoView.swift in Sources */,
 				33CA67A1ACB6BC402D3AF4AA /* FilmPreset.swift in Sources */,
 				CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */,
+				27BF000000000000000000F4 /* FilmMarkView.swift in Sources */,
+				27BF000000000000000000F3 /* ScanComparisonView.swift in Sources */,
 				27BF00000000000000000011 /* MeterStyleView.swift in Sources */,
 				27BF0000000000000000000F /* ReadingHistoryView.swift in Sources */,
 				27BF0000000000000000000B /* ZoneMeteringOverlay.swift in Sources */,

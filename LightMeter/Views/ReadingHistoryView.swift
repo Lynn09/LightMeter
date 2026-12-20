@@ -71,7 +71,7 @@ struct ReadingHistoryView: View {
             }
         }
         .navigationTitle("测光记录")
-        .confirmationDialog("删除这条记录及其本机照片？", isPresented: Binding(
+        .confirmationDialog("删除这条记录、取景照片及所有冲扫副本？", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible, presenting: removing) { shot in
             Button("删除", role: .destructive) {
@@ -87,7 +87,7 @@ struct ReadingHistoryView: View {
     }
 }
 
-private extension FrameRecord {
+extension FrameRecord {
     var settings: String {
         "\(ExposureCalculator.formatAperture(aperture))    \(ExposureCalculator.formatShutterSpeed(shutter))    EI \(ei)"
     }
@@ -128,6 +128,8 @@ private struct ReadingDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var roll = ""
     @State private var label = ""
+    @State private var comparing: FilmScan?
+    @State private var scans: [FilmScan] = []
     @State private var saveFailed = false
 
     var body: some View {
@@ -136,7 +138,7 @@ private struct ReadingDetail: View {
                 ReadingImage(store: history.store, shot: shot, thumbnail: false)
                 Text(shot.settings).font(.headline.monospacedDigit())
                 if let key = shot.simulationKey {
-                    Text("胶片模拟 · " + (FilmPreset.allPresets.first { $0.simulationProfile == key }?.name ?? key))
+                    Text((key == "kodak_ektachrome_100" ? "近似模拟 · " : "胶片模拟 · ") + (FilmPreset.allPresets.first { $0.simulationProfile == key }?.name ?? key))
                         .foregroundStyle(MeterStyle.amber)
                 } else if shot.hasPhoto == true {
                     Text("原色照片").foregroundStyle(MeterStyle.secondary)
@@ -151,6 +153,7 @@ private struct ReadingDetail: View {
                 if let distance = shot.distance { Text(String(format: "对焦 %.2f m", distance)) }
                 Text(shot.date.formatted(date: .long, time: .standard)).font(.caption)
             }
+            ScanSection(shot: shot, store: history.store, scans: $scans, comparing: $comparing).id(shot.id)
             Section("胶卷备注 · 选填") {
                 TextField("卷名", text: $roll)
                 TextField("底片张号，如 12A 或 18–20", text: $label)
@@ -160,7 +163,12 @@ private struct ReadingDetail: View {
             }
         }
         .navigationTitle(shot.film)
-        .onAppear { roll = shot.rollName ?? ""; label = shot.frameLabel ?? "" }
+        .fullScreenCover(item: $comparing) { scan in
+            ScanHost(shot: shot, scans: scans, store: history.store, current: scan)
+        }
+        .task(id: shot.id) {
+            if roll.isEmpty && label.isEmpty { roll = shot.rollName ?? ""; label = shot.frameLabel ?? "" }
+        }
         .toolbar {
             Button("保存") {
                 Task {

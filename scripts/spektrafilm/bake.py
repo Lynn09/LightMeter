@@ -11,7 +11,8 @@ from scipy.ndimage import map_coordinates
 ROOT = Path(__file__).resolve().parents[2]
 AUDIT = json.loads((ROOT / "doc/roadmap/spektrafilm/manifest.json").read_text())
 SIZE = 33
-STOCKS = ("kodak_portra_400", "fujifilm_velvia_100")
+STOCKS = {p["stock"]: p for p in AUDIT["candidates"]
+          if p["stock"] and p["status"] in ("candidate", "confirm_emulsion")}
 
 
 def check_profile(stock):
@@ -19,7 +20,7 @@ def check_profile(stock):
     data = Path(spektrafilm.__file__).parent / "data"
     check_blob(data / "luts/spectral_upsampling/irradiance_xy_tc.npy", "7b81b9d23f8f4c599c6b2ae3d949e9a2d6f3c38a")
     check_blob(data / "profiles/kodak_portra_endura.json", "2f007f0ff276da104c4ca1fcb9f355558e64fb9a")
-    expected = next(p["gitBlob"] for p in AUDIT["candidates"] if p["stock"] == stock)
+    expected = STOCKS[stock]["gitBlob"]
     return check_blob(data / "profiles" / (stock + ".json"), expected)
 
 
@@ -75,7 +76,9 @@ def render(stock, rgb):
     params.io.input_cctf_decoding = True
     params.io.output_color_space = "sRGB"
     params.io.output_cctf_encoding = True
-    params.io.scan_film = stock == "fujifilm_velvia_100"
+    if params.film.info.type != STOCKS[stock]["expectedType"]:
+        raise ValueError(f"Unexpected film type: {stock}")
+    params.io.scan_film = params.film.is_positive
     image = simulate(rgb, params)
     if image.shape != rgb.shape or not np.isfinite(image).all():
         raise ValueError(f"Bad spectral reference for {stock}")
@@ -97,6 +100,8 @@ def main():
         raw = encode(table.reshape(SIZE, SIZE, SIZE, 3))
         reference = render(stock, chart().reshape(16, 16, 3)).reshape(-1, 3)
         report = dict(stock=stock, gitBlob=blob, commit=AUDIT["commit"],
+                      approximate=STOCKS[stock]["status"] == "confirm_emulsion",
+                      scanFilm=STOCKS[stock]["expectedType"] == "positive",
                       sha256=hashlib.sha256(raw).hexdigest(), **validate(raw, reference))
         if report["deltaE00_p95"] >= 1 or np.ptp(reference) < 0.1:
             raise ValueError(f"Check rendering and interpolation: {report}")

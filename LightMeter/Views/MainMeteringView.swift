@@ -29,6 +29,8 @@ struct MainMeteringView: View {
     @State private var savedIDs: [ViewfinderMode: UUID] = [:]
     @StateObject private var history = ReadingHistory()
     @State private var showHistory = false
+    @AppStorage("meter.hd") private var saveHD = false
+    private var hdEnabled: Bool { saveHD && savePhoto }
     @AppStorage("meter.savePhoto") private var savePhoto = true
     private var frozen: Still? {
         switch viewModel.mode {
@@ -437,6 +439,8 @@ struct MainMeteringView: View {
         .foregroundStyle(MeterStyle.paper)
         .background(MeterStyle.body.ignoresSafeArea())
         .tint(MeterStyle.amber)
+        .onAppear { cameraManager.setHDEnabled(hdEnabled) }
+        .onChange(of: hdEnabled) { cameraManager.setHDEnabled($0) }
         .task { await history.load() }
         .onChange(of: finder) { request in
             cameraManager.setFinder(request, restart: scenePhase == .active)
@@ -558,6 +562,13 @@ struct MainMeteringView: View {
             Group {
                 if history.saving {
                     Text("正在保存到本机…")
+                } else if showingFrozen, let id = savedIDs[viewModel.mode],
+                          let record = history.records.first(where: { $0.id == id }), record.hdRequested == true {
+                    if let hd = record.hdPhoto {
+                        Text(String(format: "已定格 · 高清 %d × %d · %+.0f ms", hd.width, hd.height, hd.deltaSeconds * 1000))
+                    } else {
+                        Text("已定格 · 高清不可用，已保留静帧")
+                    }
                 } else if let warning = viewModel.exposureWarning {
                     Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(MeterStyle.amber)
                 } else if viewModel.activeMethod == .zones {
@@ -784,7 +795,13 @@ struct MainMeteringView: View {
                         Label("存储空间", systemImage: "internaldrive")
                     }
                     Toggle("测光并拍照", isOn: $savePhoto)
+                    if savePhoto {
+                        Toggle("另存高清照片", isOn: $saveHD)
+                    }
                 } footer: {
+                    if hdEnabled {
+                        Text("额外拍摄一张高清照片，时刻、构图和色调可能略有差异。需要更多存储和处理时间。当前镜头不支持时仅保留静帧，可尝试切换到手机广角镜头。")
+                    }
                     Text("单点测光或分区锁定时自动保存。多点测光时，选好构图后点「测光并拍照」保存一张。关闭后不留图，多点仍可保存参数。")
                 }
                 .meterSection()
@@ -907,7 +924,13 @@ struct MainMeteringView: View {
         record.presentationTime = (still ?? frozen)?.frame.presentationTime
         record.sessionGeneration = (still ?? frozen)?.frame.sessionGeneration
         if still != nil { savedIDs[mode] = record.id }
-        history.save(record, photo: photo)
+        if let frame = still?.frame, hdEnabled, !history.saving {
+            record.hdRequested = true
+            let capture = Task { await cameraManager.captureHD(for: frame) }
+            history.save(record, photo: photo, hd: capture)
+        } else {
+            history.save(record, photo: photo)
+        }
     }
 
     private func captureMultiPoint() {
@@ -1003,7 +1026,7 @@ private struct FeedbackView: View {
             }
             .meterSection()
             Section("隐私") {
-                Text("相机画面和深度数据在设备上处理。开启「测光并拍照」后，单点测光和分区锁定会把取景照片存入 App。关闭后仅测光。可在系统设置中关闭相机权限。")
+                Text("相机画面和深度数据在设备上处理。开启「测光并拍照」后，单点测光、分区锁定或多点拍照会把取景照片存入 App。另存高清照片会额外保存一张照片及拍摄时间。关闭后仅测光。可在系统设置中关闭相机权限。")
                 Text("冲扫对比只读取你在系统照片选择器中选中的图片。App 为每张图片保存一份本机 JPEG 副本，并单独保存你确认的对齐设置。")
                 Text("左滑冲扫照片可移除该副本及其对齐设置。删除整条测光记录还会删除取景照片和所有关联副本。两种操作都不会改动相册原图。")
                 Text("胶片标定、偏好和拍摄记录保存在本机。系统备份可能包含这些数据和照片，具体取决于设备设置。删除 App 会移除本机应用数据。LightMeter 不上传照片或记录，也不进行广告追踪。")

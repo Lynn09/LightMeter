@@ -83,6 +83,7 @@ struct ScanHost: UIViewControllerRepresentable {
     let scans: [FilmScan]
     let store: ReadingStore
     let current: FilmScan
+    let highResolution: Bool
     func makeUIViewController(context: Context) -> ScanController { ScanController(self) }
     func updateUIViewController(_ controller: ScanController, context: Context) {}
 }
@@ -199,8 +200,14 @@ struct ScanHost: UIViewControllerRepresentable {
         hint.text = "正在读取…"
         job?.cancel()
         let store = host.store, id = host.shot.id, scan = scans[i].id
+        let hd = host.highResolution
         job = Task { [weak self] in
-            let original = try? await store.image(id)
+            let original: CGImage?
+            if hd {
+                original = try? await store.hdImage(id)
+            } else {
+                original = try? await store.image(id)
+            }
             let copy = try? await store.scanImage(id, scan: scan)
             guard let self, !Task.isCancelled else { return }
             self.phone.image = original.map { UIImage(cgImage: $0) }
@@ -220,7 +227,7 @@ struct ScanHost: UIViewControllerRepresentable {
         phone.alpha = edit ? 0.5 : 1
         action.setTitle(edit ? "保存对齐" : "手动对齐", for: .normal)
         done.setTitle(edit ? "取消" : "完成", for: .normal)
-        left.setTitle(edit ? "重置" : "手机", for: .normal)
+        left.setTitle(edit ? "重置" : host.highResolution ? "高清" : "手机", for: .normal)
         right.setTitle(edit ? "1×" : "冲扫", for: .normal)
         slider.minimumValue = edit ? 0.5 : 0
         slider.maximumValue = edit ? 4 : 1

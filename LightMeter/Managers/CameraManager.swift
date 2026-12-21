@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import VideoToolbox
+import ImageIO
 
 @MainActor
 final class PreviewAssistDisplay: ObservableObject {
@@ -430,6 +431,7 @@ final class CameraManager: NSObject, ObservableObject {
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
             self.startupRecovery.stop()
+            self.detachPhotoOutput()
             if self.session.isRunning {
                 self.session.stopRunning()
                 Task { @MainActor in
@@ -580,6 +582,96 @@ final class CameraManager: NSObject, ObservableObject {
             }
         }
         setVideoOutput(videoDataOutput)
+    }
+
+    // Optional attachment. All graph changes and request completion are serialized on sessionQueue.
+    nonisolated(unsafe) private var wantsHD = false
+    nonisolated(unsafe) private var hdOutput: AVCapturePhotoOutput?
+    nonisolated(unsafe) private var hdRevision = 0
+    nonisolated(unsafe) private var hdRequest: HDPhotoRequest?
+
+    func setHDEnabled(_ enabled: Bool) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            self.wantsHD = enabled
+            if enabled { self.attachPhotoOutputIfReady() }
+            else { self.detachPhotoOutput() }
+        }
+    }
+
+    nonisolated private func detachPhotoOutput() {
+        hdRequest?.finish(nil)
+        hdRequest = nil
+        guard let output = hdOutput else { return }
+        hdOutput = nil
+        session.beginConfiguration()
+        session.removeOutput(output)
+        session.commitConfiguration()
+    }
+
+    // Bring up video and depth first. Never switch presets or lenses to satisfy a photo request.
+    nonisolated private func attachPhotoOutputIfReady() {
+        guard wantsHD, hdOutput == nil, session.isRunning,
+              frameLock.withLock({ lastFrameTime != nil }), let device = videoDeviceInput?.device else { return }
+        let output = AVCapturePhotoOutput()
+        session.beginConfiguration()
+        guard session.canAddOutput(output) else { session.commitConfiguration(); return }
+        session.addOutput(output)
+        let format = device.activeFormat
+        let video = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+        func pixels(_ d: CMVideoDimensions) -> Int { Int(d.width) * Int(d.height) }
+        let sizes = format.supportedMaxPhotoDimensions.filter { pixels($0) > pixels(video) }
+        guard let size = sizes.min(by: { abs(pixels($0) - 12_000_000) < abs(pixels($1) - 12_000_000) }),
+              let connection = output.connection(with: .video) else {
+            session.removeOutput(output)
+            session.commitConfiguration()
+            return
+        }
+        if #available(iOS 17, *) {
+            if connection.isVideoRotationAngleSupported(0) { connection.videoRotationAngle = 0 }
+        } else if connection.isVideoOrientationSupported {
+            connection.videoOrientation = .landscapeRight
+        }
+        output.maxPhotoDimensions = size
+        hdOutput = output
+        hdRevision += 1
+        let revision = hdRevision
+        session.commitConfiguration()
+        let configuredAt = ProcessInfo.processInfo.systemUptime
+        sessionQueue.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, self.hdRevision == revision, self.hdOutput != nil,
+                  self.frameLock.withLock({ (self.lastFrameTime ?? 0) <= configuredAt }) else { return }
+            self.detachPhotoOutput()
+        }
+    }
+
+    func captureHD(for frame: ZoneFrame) async -> (image: CGImage, presentationTime: Double)? {
+        guard isRunning, frame.presentationTime != nil, !Task.isCancelled else { return nil }
+        let result: HDPhotoRequest.Result? = await withCheckedContinuation { continuation in
+            sessionQueue.async { [weak self] in
+                guard let self, self.wantsHD, self.hdRequest == nil, self.session.isRunning,
+                      let output = self.hdOutput, output.connection(with: .video)?.isActive == true,
+                      let device = self.videoDeviceInput?.device, device.uniqueID == frame.reading.cameraID,
+                      frame.timing.isCurrent(generation: self.frameLock.withLock({ self.sessionGeneration }),
+                                             now: ProcessInfo.processInfo.systemUptime, maxAge: 0.75),
+                      device.activeFormat.supportedMaxPhotoDimensions.contains(where: {
+                          $0.width == output.maxPhotoDimensions.width && $0.height == output.maxPhotoDimensions.height
+                      }) else { continuation.resume(returning: nil); return }
+                let request = HDPhotoRequest(queue: self.sessionQueue) { [weak self] result in
+                    self?.hdRequest = nil
+                    continuation.resume(returning: result)
+                }
+                self.hdRequest = request
+                let settings = AVCapturePhotoSettings()
+                settings.maxPhotoDimensions = output.maxPhotoDimensions
+                settings.photoQualityPrioritization = output.maxPhotoQualityPrioritization
+                output.capturePhoto(with: settings, delegate: request)
+                self.sessionQueue.asyncAfter(deadline: .now() + 5) { request.finish(nil) }
+            }
+        }
+        guard !Task.isCancelled, isRunning,
+              frameLock.withLock({ sessionGeneration == frame.sessionGeneration }) else { return nil }
+        return result
     }
 
     // MARK: - Public Metering Methods
@@ -951,6 +1043,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             })
         }
         if isFirstFrame {
+            sessionQueue.async { [weak self] in self?.attachPhotoOutputIfReady() }
             #if DEBUG
             print("[LightMeter camera] first video frame")
             #endif
@@ -959,6 +1052,50 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
                 self.hasVideoFrames = true
             }
         }
+    }
+}
+
+// AVCapturePhotoOutput delivers processing and terminal callbacks in order. Only the session
+// queue consumes the completion so cancellation, timeout and late callbacks cannot resume twice.
+private final class HDPhotoRequest: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+    typealias Result = (image: CGImage, presentationTime: Double)
+    private let queue: DispatchQueue
+    private var completion: ((Result?) -> Void)?
+    private var processed: Result?
+
+    init(queue: DispatchQueue, completion: @escaping (Result?) -> Void) {
+        self.queue = queue
+        self.completion = completion
+    }
+
+    func finish(_ result: Result?) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        let callback = completion
+        completion = nil
+        callback?(result)
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto,
+                     error: Error?) {
+        let timestamp = photo.timestamp.seconds
+        guard error == nil, timestamp.isFinite, let data = photo.fileDataRepresentation(),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: false,
+            kCGImageSourceThumbnailMaxPixelSize: 4096,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              image.width >= image.height else { return }
+        processed = (image, timestamp)
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
+                     error: Error?) {
+        let result = error == nil ? processed : nil
+        processed = nil
+        queue.async { self.finish(result) }
     }
 }
 

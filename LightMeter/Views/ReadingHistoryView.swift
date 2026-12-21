@@ -13,7 +13,9 @@ final class ReadingHistory: ObservableObject {
         catch { errorMessage = "无法加载记录。请检查设备存储空间后重试。" }
     }
 
-    func save(_ record: FrameRecord, photo: PreviewPhoto?) {
+    typealias HDCapture = Task<(image: CGImage, presentationTime: Double)?, Never>
+
+    func save(_ record: FrameRecord, photo: PreviewPhoto?, hd: HDCapture? = nil) {
         guard !saving else { return }
         saving = true
         Task {
@@ -21,8 +23,24 @@ final class ReadingHistory: ObservableObject {
             do {
                 _ = try await store.save(record, photo: photo)
                 failed = nil
+                // The metering photo is already durable. A failed attachment must never
+                // trigger the main record retry path or request another exposure.
+                if let hd, let photo, let capture = await hd.value,
+                   let larger = photo.highResolutionSource(capture.image) {
+                    do {
+                        let image = try await Task.detached(priority: .userInitiated) {
+                            try larger.render()
+                        }.value
+                        try await store.attachHD(record.id, image: image, presentationTime: capture.presentationTime)
+                    } catch {
+                        #if DEBUG
+                        print("[LightMeter HD] attachment failed: \(error.localizedDescription)")
+                        #endif
+                    }
+                }
                 await load()
             } catch {
+                hd?.cancel()
                 failed = (record, photo)
                 errorMessage = "未能保存这次测光。请检查剩余空间后重试。"
             }
@@ -175,6 +193,7 @@ private struct ReadingImage: View {
     let store: ReadingStore
     let shot: FrameRecord
     let thumbnail: Bool
+    var highResolution = false
     @State private var image: CGImage?
     @State private var unavailable = false
 
@@ -189,7 +208,12 @@ private struct ReadingImage: View {
         }
         .task(id: shot.id) {
             guard shot.hasPhoto == true else { return }
-            let result = try? await store.image(shot.id, thumbnail: thumbnail)
+            let result: CGImage?
+            if highResolution {
+                result = try? await store.hdImage(shot.id)
+            } else {
+                result = try? await store.image(shot.id, thumbnail: thumbnail)
+            }
             guard !Task.isCancelled else { return }
             image = result
             unavailable = result == nil
@@ -206,11 +230,24 @@ private struct ReadingDetail: View {
     @State private var comparing: FilmScan?
     @State private var scans: [FilmScan] = []
     @State private var saveFailed = false
+    @State private var highResolution = false
 
     var body: some View {
         Form {
             Section {
-                ReadingImage(store: history.store, shot: shot, thumbnail: false)
+                if let hd = shot.hdPhoto {
+                    Picker("查看照片", selection: $highResolution) {
+                        Text("测光静帧").tag(false)
+                        Text("高清照片").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    Text(String(format: "高清 %d × %d · 相对静帧 %+.0f ms", hd.width, hd.height, hd.deltaSeconds * 1000))
+                        .font(.caption.monospacedDigit()).foregroundStyle(MeterStyle.secondary)
+                } else if shot.hdRequested == true {
+                    Text("高清照片未保存，已保留测光静帧。").font(.caption)
+                }
+                ReadingImage(store: history.store, shot: shot, thumbnail: false, highResolution: highResolution)
+                    .id(highResolution)
                 Text(shot.settings).font(.headline.monospacedDigit())
                 if let key = shot.simulationKey {
                     Text((key == "kodak_ektachrome_100" ? "近似模拟 · " : "胶片模拟 · ") + (FilmPreset.allPresets.first { $0.simulationProfile == key }?.name ?? key))
@@ -257,7 +294,7 @@ private struct ReadingDetail: View {
         }
         .navigationTitle(shot.film)
         .fullScreenCover(item: $comparing) { scan in
-            ScanHost(shot: shot, scans: scans, store: history.store, current: scan)
+            ScanHost(shot: shot, scans: scans, store: history.store, current: scan, highResolution: highResolution)
         }
         .task(id: shot.id) {
             if roll.isEmpty && label.isEmpty { roll = shot.rollName ?? ""; label = shot.frameLabel ?? "" }

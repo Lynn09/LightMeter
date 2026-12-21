@@ -4,6 +4,7 @@ struct ExposureDial: View {
     let values: [Double]
     let selection: Double?
     let format: (Double) -> String
+    var allowsAutomatic = true
     let onSelect: (Double?) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -11,7 +12,7 @@ struct ExposureDial: View {
     @ScaledMetric(relativeTo: .subheadline) private var scaledStep: CGFloat = 74
     private var step: CGFloat { min(102, scaledStep) }
 
-    private var stops: [Double?] { [nil] + values }
+    private var stops: [Double?] { (allowsAutomatic ? [nil] : []) + values }
     private var selectedIndex: Int { stops.firstIndex(of: selection) ?? 0 }
 
     var body: some View {

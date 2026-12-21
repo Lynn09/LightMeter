@@ -19,7 +19,7 @@ struct MainMeteringView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Control { case film, aperture, shutter }
+    private enum Control { case film, aperture, shutter, finder }
     @State private var expandedControl: Control?
 
     private typealias Still = (frame: ZoneFrame, image: CGImage)
@@ -76,6 +76,11 @@ struct MainMeteringView: View {
 
     @AppStorage("finder.enabled") private var framing = false
     @AppStorage("finder.lens") private var preferredLens = ""
+    private static let focalLengths = [21, 24, 28, 35, 40, 45, 50, 55, 75, 80, 85, 90, 105, 135, 150, 200]
+    private var finderLocked: Bool {
+        spotStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty ||
+            history.saving || cameraManager.isMetering
+    }
     private var gate: FilmGate {
         FilmGate.allCases.first { $0.dimensions.circle == circle } ?? .small
     }
@@ -106,7 +111,8 @@ struct MainMeteringView: View {
                     meteringPoints: viewModel.meteringPoints,
                     selectedPointId: viewModel.selectedPointId,
                     onTap: { location in
-                        measure(at: location)
+                        if expandedControl == .finder { expandedControl = nil }
+                        else { measure(at: location) }
                     },
                     onPointTap: { point in
                         expandedControl = nil
@@ -266,19 +272,93 @@ struct MainMeteringView: View {
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
+    private var finderControls: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 0) {
+                ForEach(FilmGate.allCases, id: \.self) { format in
+                    let active = framing && gate == format
+                    Button {
+                        circle = format.dimensions.circle
+                        framing = true
+                    } label: {
+                        VStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 2)
+                                .stroke(lineWidth: 1.3)
+                                .frame(width: 24, height: 24 * format.aspect(portrait: true))
+                                .frame(height: 24)
+                            Text(format.rawValue).font(MeterStyle.label)
+                        }
+                        .foregroundStyle(active ? MeterStyle.amber : MeterStyle.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("画幅 " + format.rawValue)
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                }
+            }
+            MeterRule().padding(.horizontal, MeterStyle.inset)
+            ExposureDial(values: Self.focalLengths.map(Double.init), selection: Double(focalLength),
+                         format: { "\(Int($0)) mm" }, allowsAutomatic: false) { value in
+                guard let value else { return }
+                focalLength = Int(value)
+                framing = true
+            }
+            HStack {
+                Button("原生取景") { framing = false }
+                    .foregroundStyle(framing ? MeterStyle.paper : MeterStyle.amber)
+                    .frame(minHeight: 44)
+                Spacer()
+                if framing && !cameraManager.lenses.isEmpty {
+                    Menu {
+                        Picker("手机镜头", selection: $preferredLens) {
+                            Text("自动").tag("")
+                            ForEach(cameraManager.lenses) { lens in Text(lens.name).tag(lens.id) }
+                        }
+                    } label: {
+                        Label(cameraManager.lenses.first { $0.id == preferredLens }?.name ?? "自动", systemImage: "camera")
+                            .frame(minHeight: 44)
+                    }
+                    Spacer()
+                }
+                Button("完成") { expandedControl = nil }
+                    .frame(minWidth: 44, minHeight: 44).foregroundStyle(MeterStyle.amber)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, MeterStyle.inset)
+        }
+        .buttonStyle(.plain)
+        .disabled(finderLocked)
+    }
+
     private var controls: some View {
         VStack(spacing: 0) {
             HStack(spacing: MeterStyle.gap) {
                 tab("测光", distance: false)
                 tab("测距", distance: true)
                 Spacer()
-                if finder != nil && selectedZone == nil {
-                    Button { showSettings = true } label: {
-                        VStack(spacing: 1) {
-                            Text("\(gate.rawValue) · \(focalLength) mm")
-                            Text(cameraManager.finderStatus).foregroundStyle(MeterStyle.secondary)
-                        }.font(MeterStyle.label).lineLimit(1).minimumScaleFactor(0.7)
+                if isMeteringMode && selectedZone == nil {
+                    Button { toggle(.finder) } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: expandedControl == .finder ? "chevron.down" : "viewfinder")
+                            if framing {
+                                VStack(spacing: 1) {
+                                    Text("\(gate.rawValue) · \(focalLength) mm")
+                                    if !cameraManager.finderStatus.isEmpty {
+                                        Text(cameraManager.finderStatus).foregroundStyle(MeterStyle.secondary)
+                                    }
+                                }
+                            } else { Text("画幅") }
+                        }
+                        .font(MeterStyle.label).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(expandedControl == .finder ? MeterStyle.amber : MeterStyle.paper)
+                        .frame(minWidth: 48, minHeight: MeterStyle.target)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("画幅与焦距")
+                    .accessibilityValue(framing ? "\(gate.rawValue)，\(focalLength) mm" : "原生取景")
+                    .accessibilityHint(finderLocked ? "当前读数已锁定，清空后可调整" : "展开或收起取景控件")
+                    .disabled(finderLocked)
                 }
                 if let map = zoneMap, let index = map.selected {
                     let cell = map.cells[index]
@@ -304,6 +384,12 @@ struct MainMeteringView: View {
             }
             if isMeteringMode {
                 meteringControls
+                    .opacity(expandedControl == .finder ? 0 : 1)
+                    .allowsHitTesting(expandedControl != .finder)
+                    .accessibilityHidden(expandedControl == .finder)
+                    .overlay {
+                        if expandedControl == .finder { finderControls }
+                    }
             } else {
                 meteringControls.hidden().overlay {
                     VStack(spacing: 12) {
@@ -687,7 +773,7 @@ struct MainMeteringView: View {
                             }
                         }
                         Picker("镜头焦距", selection: $focalLength) {
-                            ForEach([21, 24, 28, 35, 40, 45, 50, 55, 75, 80, 85, 90, 105, 135, 150, 200], id: \.self) {
+                            ForEach(Self.focalLengths, id: \.self) {
                                 Text("\($0) mm").tag($0)
                             }
                         }
@@ -701,7 +787,7 @@ struct MainMeteringView: View {
                             Text(cameraManager.finderStatus)
                         }
                     }
-                    .disabled(spotStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty || history.saving)
+                    .disabled(finderLocked)
                     if spotStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty {
                         Button("清空当前测光并调整取景") { clearScene() }
                     }

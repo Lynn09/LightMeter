@@ -13,6 +13,7 @@ struct MainMeteringView: View {
 
     // MARK: - Camera Manager
 
+    @StateObject private var coffee = CoffeeStore()
     @StateObject private var cameraManager = CameraManager()
     @Environment(\.scenePhase) private var scenePhase
     private let distanceClock = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -888,6 +889,11 @@ struct MainMeteringView: View {
                     }
                     #endif
                     NavigationLink("隐私与测试反馈") { FeedbackView() }
+                    NavigationLink {
+                        CoffeeSupportView(store: coffee)
+                    } label: {
+                        Label("请我喝杯咖啡", systemImage: "cup.and.saucer")
+                    }
                 }
                 .meterSection()
             }

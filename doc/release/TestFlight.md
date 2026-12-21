@@ -50,6 +50,13 @@ No account or sign-in is required. Allow camera access on a physical iPhone. Tap
 - 测光记录、取景照片、冲扫副本、对齐设置和偏好保存在本机，按设备设置可能进入系统备份。App 不上传这些数据。删除记录会删除本机关联文件，不能承诺清除既有系统备份。
 - 反馈模板只含版本号和空白问题，复制到本机剪贴板后 10 分钟过期。另行核对用户主动提交的 TestFlight 反馈、截图和诊断信息的处理方式。
 
+## 首轮构建范围
+
+- 常规 Release 不包含相机诊断面板和本地研究用胶片模拟色表。胶片曝光预设仍可用。不要邀请外测用户验证 Debug 专属功能。
+- 增加高清附件测试。打开「另存高清照片」，拍摄后查看静帧与高清照片、尺寸和时间差。若设备只保留静帧，请记录镜头和机型。
+- [自愿赞助](coffee.md)使用单次消耗型内购。提交前核对商品配置与沙盒状态。若本轮未配置商品，建议在外测构建中关闭赞助入口。
+- 可按实际构建补充审核备注。Optional one-time developer tips are available in Settings under 请我喝杯咖啡. No functionality requires payment.
+
 ## 提交前核对
 
 - 身份审核通过后，核对正式团队、唯一 Bundle ID、签名和构建号。当前开发测试用的标识符不作为正式决定。

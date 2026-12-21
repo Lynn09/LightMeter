@@ -1,0 +1,37 @@
+{
+  "identifier" : "A6C87A94",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "1010000001",
+      "localizations" : [
+        {
+          "description" : "自愿支持 LightMeter 的开发和维护。单次付款，无额外权益。",
+          "displayName" : "请我喝杯咖啡",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "A voluntary one-time tip to support LightMeter. No additional features.",
+          "displayName" : "Buy me a coffee",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "lightmeter.tip.coffee",
+      "referenceName" : "Coffee tip",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_askToBuyEnabled" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "zh_CN",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

@@ -21,6 +21,24 @@ import CoreGraphics
         let portrait = CGAffineTransform(a: 0, b: -1, c: 0.5, d: 0, tx: 1.0/6, ty: 1)
         let actual = try red(portrait)
         precondition(actual == [200,140,80,20,210,150,90,30,220,160,100,40], "Wrong portrait crop: \(actual)")
+        let base = PreviewPhoto(source: source, viewToSensor: portrait, compensation: 0)
+        precondition(base.highResolutionSource(source) == nil, "No upscaled video frame")
+        let high = CGContext(data: nil, width: 12, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
+                             space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        high.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        high.fill(CGRect(x: 0, y: 0, width: 12, height: 10))
+        high.interpolationQuality = .none
+        high.draw(source, in: CGRect(x: 0, y: 1, width: 12, height: 8))
+        let hd = try base.highResolutionSource(high.makeImage()!)!.render()
+        precondition(hd.width == 8 && hd.height == 6)
+        let hdData = hd.dataProvider!.data! as Data
+        for y in 0..<hd.height {
+            for x in 0..<hd.width {
+                let value = Int(hdData[y * hd.bytesPerRow + 4 * x])
+                precondition(value == actual[y / 2 * 4 + x / 2], "HD crop and rotation must match the viewfinder")
+            }
+        }
         let original = try red(.identity)
         precondition(original == (1...24).map { $0 * 10 })
         let darker = try red(.identity, -1)

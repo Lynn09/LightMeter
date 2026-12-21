@@ -9,6 +9,19 @@ struct PreviewPhoto: Sendable {
     var simulationKey: String? = nil
     var effects = FilmEffects()
 
+    /// Map the video clean aperture into a centered still from the same physical lens.
+    /// A 16:9 video usually occupies only the middle rows of a 4:3 photo.
+    func highResolutionSource(_ image: CGImage) -> PreviewPhoto? {
+        let w = CGFloat(source.width), h = CGFloat(source.height)
+        let pw = CGFloat(image.width), ph = CGFloat(image.height)
+        let scale = min(pw / w, ph / h)
+        guard scale > 1, (w >= h) == (pw >= ph) else { return nil }
+        let x = w * scale / pw, y = h * scale / ph
+        let sensor = CGAffineTransform(a: x, b: 0, c: 0, d: y, tx: (1 - x) / 2, ty: (1 - y) / 2)
+        return PreviewPhoto(source: image, viewToSensor: viewToSensor.concatenating(sensor),
+                            compensation: compensation, simulationKey: simulationKey, effects: effects)
+    }
+
     func render() throws -> CGImage {
         let w = CGFloat(source.width), h = CGFloat(source.height)
         let m = viewToSensor

@@ -38,6 +38,7 @@ struct MeteringPoint: Identifiable, Equatable, Hashable {
     var ev: Double
     var isSelected: Bool
     var zonePosition: Double?
+    var sampledAt: Date?
     var rawEV100: Double?
     var cameraID: String?
     var isClipped = false

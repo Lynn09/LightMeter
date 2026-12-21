@@ -26,7 +26,8 @@ class MeteringViewModel: ObservableObject {
                                  method: activeMethod.rawValue, filmKey: selectedFilm.packagingImageName,
                                  cameraID: meteringPoints.first?.cameraID,
                                  zoneDivisions: activeMethod == .zones ? zoneDivisions : nil,
-                                 sampledEVs: meteringPoints.map(\.ev))
+                                 sampledEVs: meteringPoints.map(\.ev),
+                                 sampledAt: activeMethod == .metering ? meteringPoints.compactMap(\.sampledAt) : nil)
     }
 
     func newFrame() {
@@ -212,11 +213,13 @@ class MeteringViewModel: ObservableObject {
         clearShutterAdjustment()
         resetToAutoExposure()
     }
-    func addMeteringPoint(x: Double, y: Double, ev100: Double, rawEV100: Double? = nil, cameraID: String? = nil) {
+    func addMeteringPoint(x: Double, y: Double, ev100: Double, rawEV100: Double? = nil, cameraID: String? = nil,
+                          sampledAt: Date = Date()) {
         guard canAddMeteringPoint, ev100.isFinite else { return }
         if mode == .spot { meteringPoints.removeAll() }
         var point = MeteringPoint(x: x, y: y, color: MeteringPoint.nextColor(for: meteringPoints.count), ev: ev100)
         point.rawEV100 = rawEV100 ?? ev100
+        point.sampledAt = sampledAt
         point.cameraID = cameraID
         meteringPoints.append(point)
         updateExposureParameters()
@@ -254,6 +257,7 @@ class MeteringViewModel: ObservableObject {
 
     func remeterPoint(id: UUID, reading: CameraMeteringReading) {
         guard let index = meteringPoints.firstIndex(where: { $0.id == id }), reading.ev100.isFinite else { return }
+        meteringPoints[index].sampledAt = reading.capturedAt
         meteringPoints[index].ev = reading.ev100
         meteringPoints[index].rawEV100 = reading.rawEV100
         meteringPoints[index].cameraID = reading.cameraID

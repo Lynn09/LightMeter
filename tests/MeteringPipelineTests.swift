@@ -6,6 +6,23 @@ enum MeteringPipelineTests {
         func check(_ value: @autoclosure () -> Bool, _ message: String) {
             guard value() else { fatalError(message) }
         }
+        let multi = MeteringViewModel()
+        multi.mode = .metering
+        let times = (0..<5).map { Date(timeIntervalSince1970: Double($0 + 100)) }
+        for i in times.indices {
+            multi.addMeteringPoint(x: 0.1, y: 0.2, ev100: Double(i + 8), sampledAt: times[i])
+        }
+        let five = multi.makeRecord(distance: nil, focalLength: 35)!
+        check(five.sampledAt == times && five.sampledEVs == [8, 9, 10, 11, 12], "Five independent sample times")
+        multi.remeterPoint(id: multi.meteringPoints[1].id, reading: CameraMeteringReading(
+            rawEV100: 14, ev100: 14, cameraID: "test", spreadEV: 0, capturedAt: times[4]))
+        multi.deleteMeteringPoint(id: multi.meteringPoints[2].id)
+        multi.mode = .spot
+        multi.mode = .metering
+        let edited = multi.makeRecord(distance: nil, focalLength: 35)!
+        let decoded = try! JSONDecoder().decode(FrameRecord.self, from: JSONEncoder().encode(edited))
+        check(decoded.sampledAt == [times[0], times[4], times[3], times[4]] && decoded.sampledEVs == [8, 14, 11, 12],
+              "Remetering, deletion, mode changes and persistence preserve time/value pairs")
         let model = MeteringViewModel()
         model.addMeteringPoint(x: 0.5, y: 0.5, ev100: 9)
         model.addMeteringPoint(x: 0.5, y: 0.5, ev100: 12)

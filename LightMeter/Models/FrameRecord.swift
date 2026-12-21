@@ -29,4 +29,5 @@ struct FrameRecord: Codable, Identifiable, Sendable {
     var finderZoom: Double?
     var sensorTransform: [Double]?
     var sampledEVs: [Double]?
+    var sampledAt: [Date]?
 }

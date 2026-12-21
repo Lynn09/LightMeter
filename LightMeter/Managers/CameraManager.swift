@@ -709,7 +709,7 @@ final class CameraManager: NSObject, ObservableObject {
                 if let raw = convergence.append(sample.exposure) {
                     let calibrated = raw + Self.calibration(for: cameraID)
                     let reading = CameraMeteringReading(rawEV100: raw, ev100: calibrated,
-                        cameraID: cameraID, spreadEV: convergence.spread)
+                        cameraID: cameraID, spreadEV: convergence.spread, capturedAt: sample.timing.capturedAt)
                     // Convergence averages four stable samples. The last one supplies the image.
                     let spot = ZoneMeteringReading(cells: [], rawEV100: raw, ev100: calibrated,
                         cameraID: cameraID, isStable: true, time: sample.timing.deliveredAt)

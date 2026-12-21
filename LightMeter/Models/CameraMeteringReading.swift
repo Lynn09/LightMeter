@@ -17,6 +17,7 @@ struct CameraMeteringReading: Sendable {
     let ev100: Double
     let cameraID: String
     let spreadEV: Double
+    var capturedAt: Date = Date()
 }
 
 struct ExposureConvergence {

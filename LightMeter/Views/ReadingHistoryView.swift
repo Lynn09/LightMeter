@@ -228,6 +228,17 @@ private struct ReadingDetail: View {
                 if let distance = shot.distance { Text(String(format: "对焦 %.2f m", distance)) }
                 Text(shot.date.formatted(date: .long, time: .standard)).font(.caption)
             }
+            if let times = shot.sampledAt, let values = shot.sampledEVs,
+               times.count == values.count, !times.isEmpty {
+                Section("多点测光 · 采样顺序") {
+                    ForEach(values.indices, id: \.self) { i in
+                        LabeledContent(String(format: "%d · EV100 %.2f", i + 1, values[i])) {
+                            Text(times[i], format: .dateTime.hour().minute().second().secondFraction(.fractional(2)))
+                        }
+                        .monospacedDigit()
+                    }
+                }
+            }
             ScanSection(shot: shot, store: history.store, scans: $scans, comparing: $comparing).id(shot.id)
             Section("胶卷备注 · 选填") {
                 TextField("卷名", text: $roll)

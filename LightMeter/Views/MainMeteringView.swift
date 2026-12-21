@@ -879,7 +879,8 @@ struct MainMeteringView: View {
             }
             guard viewModel.mode == mode, scenePhase != .background else { return }
             viewModel.addMeteringPoint(x: location.x, y: location.y, ev100: reading.ev100,
-                                       rawEV100: reading.rawEV100, cameraID: reading.cameraID)
+                                       rawEV100: reading.rawEV100, cameraID: reading.cameraID,
+                                       sampledAt: reading.capturedAt)
             if let still {
                 spotStill = still
                 saveReading(still: still)

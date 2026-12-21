@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>LightMeter · 湖边的五个拍摄练习</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1080px;height:1350px;position:relative;overflow:hidden;background:#101818;color:white;font:30px "PingFang SC",sans-serif;--accent:#ff743c}
+.photo,.shade{position:absolute;inset:0;background:center/cover no-repeat}
+.shade{background:linear-gradient(#071118c9,transparent 23%,transparent 55%,#08121770 69%,#080f13ee 83%,#080f13)}
+header,footer{position:absolute;left:64px;right:64px;display:flex;align-items:center;gap:22px}
+header{top:56px;font:bold 36px Helvetica;letter-spacing:4px}
+header img{width:72px;border-radius:17px}
+header small{font:26px "PingFang SC";letter-spacing:2px}
+aside{margin-left:auto;font:26px Menlo;letter-spacing:1px}
+footer{bottom:48px;border-top:1px solid #ffffff55;padding-top:23px;justify-content:space-between;font-size:23px;color:#c4caca}
+section{position:absolute;left:64px;bottom:153px}
+h1{margin:18px 0 16px;font-size:76px;line-height:1.2;letter-spacing:1px}
+p{margin:0;color:#e2e6e6;font-size:33px}
+b{font-size:30px;color:#ff935d;letter-spacing:4px}
+b:before{content:'';display:inline-block;background:var(--accent);width:50px;height:4px;vertical-align:middle;margin-right:18px}
+svg{position:absolute;inset:0;font:30px Menlo;fill:white}
+text{paint-order:stroke;stroke:#10182055;stroke-width:2px}
+</style>
+<div class="photo"></div><div class="photo" hidden></div><div class="shade"></div>
+<header><img src="../../../../LightMeter/Assets.xcassets/AppIcon.appiconset/dark.png">LIGHTMETER<small>胶片测光表</small><aside></aside></header>
+<svg width="1080" height="1350"></svg>
+<section><b></b><h1></h1><p></p></section>
+<footer><span>LAGO DI BRAIES　 /　 ITALY</span><span id="note">设计预览　·　读数示意</span></footer>
+<script>
+const page=Number(location.hash.slice(1))||1
+const [feature,title,caption]=[
+ ['画幅预览','同一支镜头，能装下多少风景？','固定在 80 mm，切换五种画幅，看山脊和湖岸落在哪里。'],
+ ['手动多点测光','亮处和暗处，分别量一量','依次点选岩壁、湖水和树影，再用合成读数决定曝光。'],
+ ['分区测光','一眼看清哪里最亮','锁定同一帧，查看各区曝光差。可切换 9、16 或 25 区。'],
+ ['ND 与长曝光','装上减光镜，要等多久？','输入减光档数和倒易律补偿，换算快门时间，开启 B 门倒计时。'],
+ ['冲扫对照','底片洗好，再回到这一刻','导入冲扫图，手动对齐，滑动分界线对比测光时保存的照片。']
+][page-1]
+const $=s=>document.querySelector(s)
+$('aside').textContent='0'+page+' / 05'
+$('b').textContent=feature
+$('h1').textContent=title
+$('p').textContent=caption
+if(page===1)$('h1').style.fontSize='64px'
+if(page===4||page===5)$('p').style.fontSize='29px'
+const day=page===2||page===5
+$('.photo').style.backgroundImage=day?'url(../photo.jpg)':'url(evening.jpg)'
+const orange='#ff7238'
+let art=''
+function label(x,y,str,w=150,size=30,color='white'){
+ art+='<g transform="translate('+x+' '+y+')"><rect x="'+(-w/2)+'" y="-30" width="'+w+'" height="60" rx="10" fill="#081116cf"/><text text-anchor="middle" y="10" font-size="'+size+'" fill="'+color+'">'+str+'</text></g>'
+}
+if(page===1){
+ $('#note').textContent='设计预览　·　画幅裁切示意'
+ for(const [name,w,h,x,y] of [['4×5',120,96,172,262],['6×6',56,56,695,711],['645',56,41.5,695,432],['135',36,24,540,552],['6×7',70,56,330,376]]){
+   const active=name==='6×7'
+   art+='<rect x="'+(540-w*3.75)+'" y="'+(550-h*3.75)+'" width="'+w*7.5+'" height="'+h*7.5+'" stroke="'+(active?orange:'white')+'" stroke-width="'+(active?5:2)+'" fill="#0001"/>'
+   label(x,y,name,104,29,active?'#ff935d':'white')
+ }
+ label(540,945,'80 mm   /   6×7   /   47.3° × 38.6°',690)
+}
+if(page===2){
+ for(const [x,y,dx,dy,ev] of [[541,351,-177,-73,'+2.0'],[286,478,180,62,'+0.7'],[513,762,-180,-60,'0.0'],[947,724,-170,-72,'−2.3']]){
+   art+='<g transform="translate('+x+' '+y+')"><path d="M0 0 L'+dx+' '+dy+'" stroke="white" stroke-width="2"/><circle r="34" stroke="'+orange+'" stroke-width="5" fill="#10182088"/><path d="M-16 0H16 M0 -16V16" stroke="white" stroke-width="3"/></g>'
+   label(x+dx,y+dy,ev,122)
+ }
+ label(540,910,'4 / 5 点    ·    f/8    ·    1/125 s',720)
+}
+if(page===3){
+ $('.photo').style.backgroundPosition='40% center'
+ art+='<defs><pattern id="stripe" width="19" height="19" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="19" fill="#ff773644"/></pattern></defs>'
+ const values=['+0.7','+2.7','+1.8','−1.2','+0.3','+1.0','−2.4','−0.6','−0.3']
+ values.forEach((v,i)=>{
+   const x=84+i%3*304,y=208+Math.floor(i/3)*215
+   art+='<rect x="'+x+'" y="'+y+'" width="304" height="215" stroke="#ffffffbb" stroke-width="2" fill="'+(i===1?'url(#stripe)':i===6?'#58b2fc44':'#0001')+'"/>'
+   label(x+152,y+108,v,134,37,i===1?'#ffad65':i===6?'#85d6ff':'white')
+ })
+ label(540,910,'9 区   /   已锁定   /   Δ EV',570)
+}
+if(page===4){
+ $('.photo').style.filter='brightness(.72)'
+ art+='<g transform="translate(540 573)" text-anchor="middle"><circle r="226" stroke="#ffffff77" stroke-width="6" fill="#0a18259c"/><circle r="226" fill="none" stroke="'+orange+'" stroke-width="10" pathLength="64" stroke-dasharray="42 22" transform="rotate(-90)"/><circle r="202" fill="none" stroke="#fff9" stroke-width="12" pathLength="60" stroke-dasharray=".08 .92"/><text y="-76">剩余时间</text><text y="40" font-size="107">00:42</text><text y="112" font-size="28">B 门 · 共 64 秒</text></g>'
+ label(540,910,'1/8 s   +   ND 9 档   →   64 s',700)
+}
+if(page===5){
+ $('#note').textContent='设计预览　·　冲扫效果为调色示意'
+ const copy=$('.photo + .photo')
+ copy.hidden=false
+ copy.style.cssText='background-image:url(../photo.jpg);clip-path:inset(0 0 0 50%);filter:sepia(.48) saturate(1.25) brightness(1.07)'
+ art+='<path d="M540 168V938" stroke="white" stroke-width="4"/><circle cx="540" cy="590" r="52" fill="'+orange+'" stroke="white" stroke-width="4"/><path d="M529 575l-15 15 15 15 M551 575l15 15 -15 15" fill="none" stroke="white" stroke-width="6"/>'
+ label(220,238,'测光照片',206)
+ label(860,238,'冲扫示意',206)
+}
+$('svg').innerHTML=art
+</script>
+</html>

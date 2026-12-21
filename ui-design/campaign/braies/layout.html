@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LightMeter 胶片测光表 — 社媒广告设计稿</title>
+  <style>
+    :root {
+      --charcoal: #121110;
+      --charcoal-elevated: rgba(20, 19, 17, 0.78);
+      --charcoal-panel: rgba(16, 15, 13, 0.86);
+      --cream: #f4efe6;
+      --cream-muted: rgba(244, 239, 230, 0.64);
+      --cream-faint: rgba(244, 239, 230, 0.28);
+      --gold: #d4af5a;
+      --gold-bright: #e8c97a;
+      --gold-dim: rgba(212, 175, 90, 0.24);
+      --border-hairline: rgba(244, 239, 230, 0.16);
+      --font-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", "DIN Alternate", ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html:has(.story) { height: 1920px; }
+    html, body {
+      width: 1080px;
+      height: 1350px;
+      overflow: hidden;
+      background-color: var(--charcoal);
+      color: var(--cream);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 9:16 Story 竖屏适配 */
+    body.story {
+      width: 1080px;
+      height: 1920px;
+    }
+
+    .poster {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 64px 68px 54px;
+      background: var(--charcoal);
+      isolation: isolate;
+    }
+
+    body.story .poster {
+      padding: 112px 72px 84px;
+    }
+
+    /* 满版高山湖泊背景 */
+    .bg-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 48%;
+      filter: contrast(1.04) saturate(0.92) brightness(0.92);
+      z-index: -3;
+    }
+
+    /* 电影感暗角与上下渐变，保证文字与界面清晰 */
+    .bg-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(
+          180deg,
+          rgba(12, 11, 10, 0.72) 0%,
+          rgba(12, 11, 10, 0.63) 25%, rgba(12, 11, 10, 0.08) 42%,
+          rgba(12, 11, 10, 0.12) 52%,
+          rgba(12, 11, 10, 0.56) 76%,
+          rgba(12, 11, 10, 0.90) 100%
+        ),
+        radial-gradient(
+          circle at 50% 48%,
+          rgba(18, 17, 16, 0) 36%,
+          rgba(12, 11, 10, 0.45) 100%
+        );
+      z-index: -2;
+    }
+
+    /* 细微胶片颗粒质感 */
+    .film-grain {
+      position: absolute;
+      inset: 0;
+      opacity: 0.045;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(244, 239, 230, 0.8) 0.5px, transparent 0.5px);
+      background-size: 4px 4px;
+      z-index: -1;
+    }
+
+    /* ================= 顶部品牌与主标题 ================= */
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    body.story .header {
+      gap: 40px;
+    }
+
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-hairline);
+      padding-bottom: 18px;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border: 1.5px solid var(--gold);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .brand-mark::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    .brand-name {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      letter-spacing: 0.24em;
+      font-weight: 600;
+      color: var(--cream);
+    }
+
+    .brand-sub {
+      font-size: 16px;
+      letter-spacing: 0.22em;
+      color: var(--gold);
+      font-weight: 400;
+    }
+
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .headline {
+      font-family: var(--font-serif);
+      font-size: 62px;
+      line-height: 1.2;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--cream);
+      text-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    body.story .headline {
+      font-size: 72px;
+      line-height: 1.24;
+    }
+
+    .headline em {
+      font-style: normal;
+      color: var(--gold-bright);
+    }
+
+    .subline {
+      font-size: 22px;
+      line-height: 1.6;
+      letter-spacing: 0.08em;
+      color: var(--cream-muted);
+      font-weight: 300;
+    }
+
+    body.story .subline {
+      font-size: 25px;
+    }
+
+    /* ================= 中心 6×6 取景器 ================= */
+    .viewfinder-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0;
+    }
+
+    body.story .viewfinder-stage {
+      margin: 36px 0;
+    }
+
+    .viewfinder-frame {
+      position: relative;
+      width: 540px;
+      height: 540px;
+      border: 1px solid rgba(244, 239, 230, 0.34);
+      background: rgba(18, 17, 16, 0.06);
+      box-shadow:
+        0 0 0 1px rgba(18, 17, 16, 0.35),
+        inset 0 0 40px rgba(0, 0, 0, 0.16);
+    }
+
+    body.story .viewfinder-frame {
+      width: 640px;
+      height: 640px;
+    }
+
+    /* 四角金色取景角标 */
+    .corner {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-color: var(--gold);
+      border-style: solid;
+      border-width: 0;
+    }
+    .corner.tl { top: -2px; left: -2px; border-top-width: 2.5px; border-left-width: 2.5px; }
+    .corner.tr { top: -2px; right: -2px; border-top-width: 2.5px; border-right-width: 2.5px; }
+    .corner.bl { bottom: -2px; left: -2px; border-bottom-width: 2.5px; border-left-width: 2.5px; }
+    .corner.br { bottom: -2px; right: -2px; border-bottom-width: 2.5px; border-right-width: 2.5px; }
+
+    /* 三分线 */
+    .grid-lines {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(244, 239, 230, 0.11) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(244, 239, 230, 0.11) 1px, transparent 1px);
+      background-size: 33.333% 33.333%;
+      pointer-events: none;
+    }
+
+    /* 取景器顶部状态条 */
+    .vf-top-meta {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      right: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      color: var(--cream);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+    }
+
+    .vf-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(18, 17, 16, 0.62);
+      border: 1px solid rgba(212, 175, 90, 0.55);
+      border-radius: 999px;
+      color: var(--gold-bright);
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      backdrop-filter: blur(8px);
+    }
+
+    .vf-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+    }
+
+    /* 中心裂像测光环 */
+    .reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 112px;
+      height: 112px;
+      transform: translate(-50%, -50%);
+      border: 1px solid rgba(244, 239, 230, 0.72);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+
+    .reticle::before {
+      content: "";
+      width: 44px;
+      height: 44px;
+      border: 1.5px solid var(--gold-bright);
+      border-radius: 50%;
+      box-shadow: 0 0 18px rgba(212, 175, 90, 0.35);
+    }
+
+    .reticle::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+    }
+
+    .reticle-cross-h,
+    .reticle-cross-v {
+      position: absolute;
+      background: rgba(244, 239, 230, 0.55);
+    }
+    .reticle-cross-h {
+      width: 156px;
+      height: 1px;
+    }
+    .reticle-cross-v {
+      width: 1px;
+      height: 156px;
+    }
+
+    /* 取景器底部实时曝光读数 */
+    .vf-bottom-readout {
+      position: absolute;
+      bottom: 18px;
+      left: 22px;
+      right: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 12px 18px;
+      background: rgba(16, 15, 13, 0.68);
+      border: 1px solid rgba(244, 239, 230, 0.14);
+      backdrop-filter: blur(10px);
+      font-family: var(--font-mono);
+    }
+
+    .readout-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .readout-label {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--cream-muted);
+    }
+
+    .readout-val {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--cream);
+    }
+
+    .readout-val.accent {
+      color: var(--gold-bright);
+    }
+
+    /* ================= 底部原型测光控制台 ================= */
+    .console-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    body.story .console-wrap {
+      gap: 28px;
+    }
+
+    .meter-panel {
+      background: var(--charcoal-panel);
+      border: 1px solid rgba(244, 239, 230, 0.16);
+      border-radius: 24px;
+      padding: 26px 28px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .panel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .row-label {
+      font-size: 14px;
+      letter-spacing: 0.2em;
+      color: var(--cream-muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+      min-width: 84px;
+    }
+
+    /* 画幅选择器：135 / 645 / 6×6(80mm选中) / 6×7 / 4×5 */
+    .format-selector {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .format-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 68px;
+      border-radius: 14px;
+      border: 1px solid rgba(244, 239, 230, 0.12);
+      background: rgba(244, 239, 230, 0.03);
+      color: var(--cream-muted);
+      font-family: var(--font-mono);
+      transition: all 0.2s ease;
+    }
+
+    .format-btn .fmt-name {
+      font-size: 21px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .format-btn .fmt-focal {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+      opacity: 0.65;
+    }
+
+    .format-btn.active {
+      background: linear-gradient(180deg, rgba(212, 175, 90, 0.22) 0%, rgba(212, 175, 90, 0.09) 100%);
+      border-color: var(--gold);
+      color: var(--cream);
+      box-shadow: inset 0 1px 0 rgba(232, 201, 122, 0.35), 0 0 24px rgba(212, 175, 90, 0.16);
+    }
+
+    .format-btn.active .fmt-name {
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+
+    .format-btn.active .fmt-focal {
+      color: var(--cream);
+      opacity: 1;
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(244, 239, 230, 0.1);
+    }
+
+    /* 测光模式：单点 / 多点 / 分区 */
+    .metering-modes {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 5px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(244, 239, 230, 0.09);
+    }
+
+    .mode-pill {
+      height: 48px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 18px;
+      letter-spacing: 0.14em;
+      color: var(--cream-muted);
+    }
+
+    .mode-pill.active {
+      background: var(--cream);
+      color: var(--charcoal);
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .mode-icon {
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 底部落款与设计预览小字 */
+    .footer-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .footer-tagline {
+      font-size: 17px;
+      letter-spacing: 0.14em;
+      color: var(--cream-muted);
+    }
+
+    .footer-tagline strong {
+      color: var(--gold);
+      font-weight: 500;
+    }
+
+    .preview-note {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      color: var(--cream-faint);
+      text-transform: uppercase;
+    }
+    .brand-name { font-size: 30px; }
+    .brand-sub, .mode-pill { font-size: 23px; }
+    .subline, body.story .subline { font-size: 28px; color: var(--cream); }
+    .viewfinder-frame {
+      border: 2px solid #fff5d7bd;
+      background: transparent;
+      box-shadow: 0 0 0 1600px #080f131f, inset 0 0 80px #0004;
+    }
+    .vf-top-meta, .vf-badge { font-size: 18px; text-shadow: 0 1px 5px black; }
+    .readout-label, .fmt-focal { font-size: 15px; color: #efece2; }
+    .readout-val { font-size: 28px; }
+    .row-label, .preview-note { font-size: 19px; color: #efece2; }
+    .footer-tagline { font-size: 20px; }
+  </style>
+</head>
+<!-- 切换为 1080x1920 竖屏时，将 <body> 改为 <body class="story"> -->
+<body>
+  <main class="poster">
+    <!-- 满版高山湖泊实拍背景 -->
+    <img class="bg-photo" src="photo.jpg" alt="高山湖泊胶片风光" />
+    <div class="bg-scrim"></div>
+    <div class="film-grain"></div>
+
+    <!-- 顶部品牌与走心主标题 -->
+    <header class="header">
+      <div class="brand-bar">
+        <div class="brand-left">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">LIGHTMETER</span>
+        </div>
+        <span class="brand-sub">胶片测光表</span>
+      </div>
+
+      <div class="hero-copy">
+        <h1 class="headline">湖面与山影，<br />你想留住<em>哪一处光</em>？</h1>
+        <p class="subline">选好画幅，量一量湖面和林间相差几档。</p>
+      </div>
+    </header>
+
+    <!-- 中心 6×6 中画幅取景器 -->
+    <section class="viewfinder-stage" aria-label="6×6 80mm 取景器">
+      <div class="viewfinder-frame">
+        <span class="corner tl"></span>
+        <span class="corner tr"></span>
+        <span class="corner bl"></span>
+        <span class="corner br"></span>
+        <div class="grid-lines"></div>
+
+        <div class="vf-top-meta">
+          <span class="vf-badge">
+            <span class="dot"></span>
+            6×6 · 80mm
+          </span>
+          <span>SPOT · EV100 12.0</span>
+        </div>
+
+        <div class="reticle" aria-hidden="true">
+          <span class="reticle-cross-h"></span>
+          <span class="reticle-cross-v"></span>
+        </div>
+
+        <div class="vf-bottom-readout">
+          <div class="readout-item">
+            <span class="readout-label">APERTURE</span>
+            <span class="readout-val accent">f/8</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">SHUTTER</span>
+            <span class="readout-val">1/250s</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">FILM ISO</span>
+            <span class="readout-val">400</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">COMP</span>
+            <span class="readout-val">±0.0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部深炭黑/奶白/金色测光原型控件 -->
+    <section class="console-wrap">
+      <div class="meter-panel">
+        <!-- 画幅选择器 -->
+        <div class="panel-row">
+          <span class="row-label">画幅视角</span>
+          <div class="format-selector" role="radiogroup" aria-label="画幅选择">
+            <div class="format-btn">
+              <span class="fmt-name">135</span>
+              <span class="fmt-focal">25.4° × 17.1°</span>
+            </div>
+            <div class="format-btn">
+              <span class="fmt-name">645</span>
+              <span class="fmt-focal">38.6° × 29.1°</span>
+            </div>
+            <div class="format-btn active" aria-checked="true">
+              <span class="fmt-name">6×6</span>
+              <span class="fmt-focal">38.6° × 38.6°</span>
+            </div>
+            <div class="format-btn">
+              <span class="fmt-name">6×7</span>
+              <span class="fmt-focal">47.3° × 38.6°</span>
+            </div>
+            <div class="format-btn">
+              <span class="fmt-name">4×5</span>
+              <span class="fmt-focal">73.7° × 61.9°</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- 三种测光模式 -->
+        <div class="panel-row">
+          <span class="row-label">测光模式</span>
+          <div class="metering-modes" role="radiogroup" aria-label="测光模式">
+            <div class="mode-pill active" aria-checked="true">
+              <span class="mode-icon">◎</span>
+              <span>单点</span>
+            </div>
+            <div class="mode-pill">
+              <span class="mode-icon">⁘</span>
+              <span>多点</span>
+            </div>
+            <div class="mode-pill">
+              <span class="mode-icon">⊞</span>
+              <span>分区</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer-meta">
+        <span class="footer-tagline"><strong>LightMeter</strong> · 献给仍在用胶片思考的人</span>
+        <span class="preview-note">设计预览 · 读数示意</span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

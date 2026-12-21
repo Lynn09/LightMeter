@@ -737,13 +737,26 @@ struct MainMeteringView: View {
         NavigationStack {
             Form {
                 Section {
-                    NavigationLink("测光记录") { ReadingHistoryView(history: history) }
+                    NavigationLink { ReadingHistoryView(history: history) } label: {
+                        Label("测光记录", systemImage: "clock")
+                    }
+                    NavigationLink { StorageUsageView(history: history) } label: {
+                        Label("存储空间", systemImage: "internaldrive")
+                    }
                     Toggle("测光并拍照", isOn: $savePhoto)
                 } footer: {
                     Text("单点测光或分区锁定时，自动保存当前取景效果和参数到本机。关闭后仅测光。手动多点需单独保存参数。")
                 }
+                .meterSection()
                 Section("胶片") {
-                    Text(viewModel.selectedFilm.name)
+                    HStack(spacing: 12) {
+                        FilmMarkView(film: viewModel.selectedFilm).frame(width: 36, height: 46)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(viewModel.selectedFilm.name).font(.headline)
+                            Text("ISO \(viewModel.selectedFilm.iso) · \(viewModel.filmCalibration.displayRange(for: viewModel.selectedFilm))")
+                                .font(MeterStyle.label).foregroundStyle(MeterStyle.secondary)
+                        }
+                    }
                     #if DEBUG
                     if let key = viewModel.selectedFilm.simulationProfile, localProfiles.contains(key) {
                         Toggle("胶片模拟", isOn: $simulationEnabled)
@@ -760,9 +773,13 @@ struct MainMeteringView: View {
                             Text(String($0)).tag($0)
                         }
                     }
-                    Button("恢复标称 ISO \(viewModel.selectedFilm.iso)") { viewModel.setEI(viewModel.selectedFilm.iso) }
+                    if viewModel.effectiveISO != viewModel.selectedFilm.iso {
+                        Button("恢复标称 ISO \(viewModel.selectedFilm.iso)") { viewModel.setEI(viewModel.selectedFilm.iso) }
+                    }
                 }
+                .meterSection()
                 FilmCalibrationView(film: viewModel.selectedFilm, calibration: $viewModel.filmCalibration)
+                    .meterSection()
                 Section("相机与镜头") {
                     Toggle("仅使用整档", isOn: Binding(get: { viewModel.fullStops }, set: viewModel.setFullStops))
                     Group {
@@ -792,10 +809,13 @@ struct MainMeteringView: View {
                         Button("清空当前测光并调整取景") { clearScene() }
                     }
                 }
+                .meterSection()
                 Section("关于 LightMeter") {
                     NavigationLink("隐私与测试反馈") { FeedbackView() }
                 }
+                .meterSection()
             }
+            .meterForm()
             .navigationTitle("胶卷与器材")
             .toolbar { Button("完成") { showSettings = false } }
         }
@@ -905,6 +925,7 @@ private struct FeedbackView: View {
                     Label(copied ? "已复制反馈模板" : "复制反馈模板", systemImage: "doc.on.doc")
                 }
             }
+            .meterSection()
             Section("隐私") {
                 Text("相机画面和深度数据在设备上处理。开启「测光并拍照」后，单点测光和分区锁定会把取景照片存入 App。关闭后仅测光。可在系统设置中关闭相机权限。")
                 Text("冲扫对比只读取你在系统照片选择器中选中的图片。App 为每张图片保存一份本机 JPEG 副本，并单独保存你确认的对齐设置。")
@@ -912,7 +933,9 @@ private struct FeedbackView: View {
                 Text("胶片标定、偏好和拍摄记录保存在本机。系统备份可能包含这些数据和照片，具体取决于设备设置。删除 App 会移除本机应用数据。LightMeter 不上传照片或记录，也不进行广告追踪。")
                 Text("复制模板只写入本机剪贴板，10 分钟后过期。只有你主动通过 TestFlight 提交反馈，开发者才会收到反馈内容。")
             }
+            .meterSection()
         }
+        .meterForm()
         .navigationTitle("隐私与测试反馈")
     }
 }

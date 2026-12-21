@@ -23,3 +23,19 @@ struct MeterRule: View {
             .accessibilityHidden(true)
     }
 }
+
+extension View {
+    func meterForm() -> some View {
+        scrollContentBackground(.hidden)
+            .background(MeterStyle.body)
+            .tint(MeterStyle.amber)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(MeterStyle.body, for: .navigationBar)
+            .preferredColorScheme(.dark)
+    }
+
+    func meterSection() -> some View {
+        listRowBackground(MeterStyle.line.opacity(0.35))
+            .listRowSeparatorTint(MeterStyle.line)
+    }
+}

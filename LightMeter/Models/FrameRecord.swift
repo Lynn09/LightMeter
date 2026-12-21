@@ -12,6 +12,13 @@ struct ScanCorrection: Codable, Equatable, Sendable {
     }
 }
 
+struct HDPhotoInfo: Codable, Sendable {
+    let width: Int
+    let height: Int
+    let presentationTime: Double
+    let deltaSeconds: Double
+}
+
 struct FrameRecord: Codable, Identifiable, Sendable {
     let id: UUID
     let date: Date
@@ -30,6 +37,8 @@ struct FrameRecord: Codable, Identifiable, Sendable {
     var rollName: String?
     var frameLabel: String?
     var hasPhoto: Bool?
+    var hdRequested: Bool?
+    var hdPhoto: HDPhotoInfo?
     var method: String?
     var filmKey: String?
     var cameraID: String?

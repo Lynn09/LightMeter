@@ -78,7 +78,9 @@ import ImageIO
                                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.makeImage()!
         let photo = PreviewPhoto(source: source, viewToSensor: .identity, compensation: 0)
-        let new = record(2)
+        var new = record(2)
+        new.presentationTime = 20
+        new.hdRequested = true
         var invalid = new
         invalid.filmCorrection = .nan
         do {
@@ -96,13 +98,35 @@ import ImageIO
         let thumb = try await store.image(new.id, thumbnail: true)
         precondition(thumb?.width == 256 && thumb?.height == 192)
         try await store.updateLabels(new.id, rollName: " Trip ", frameLabel: "12A")
+        let hd = CGContext(data: nil, width: 1024, height: 768, bitsPerComponent: 8, bytesPerRow: 0,
+                           space: CGColorSpaceCreateDeviceRGB(),
+                           bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.makeImage()!
+        do {
+            try await store.attachHD(new.id, image: hd, presentationTime: .nan)
+            fatalError("Invalid photo timing accepted")
+        } catch is CocoaError {}
+        do {
+            try await store.attachHD(legacy.id, image: hd, presentationTime: 21)
+            fatalError("HD attached to a reading without a metering photo")
+        } catch is CocoaError {}
+        let fallback = try await store.load()
+        precondition(fallback[0].hdPhoto == nil && fallback[0].hdRequested == true)
+        try await store.attachHD(new.id, image: hd, presentationTime: 20.125)
+        do {
+            try await store.attachHD(new.id, image: source, presentationTime: 24)
+            fatalError("Duplicate HD capture replaced the first")
+        } catch let error as CocoaError { precondition(error.code == .fileWriteFileExists) }
         var bulb = new
+        bulb.hdRequested = nil
+        bulb.presentationTime = nil
         bulb.ndStops = 6
         bulb.simulationKey = "kodak_portra_400"
         try await store.save(bulb)
         try await store.save(bulb)
         let updated = try await store.load()
         precondition(updated[0].simulationKey == nil)
+        precondition(updated[0].hdRequested == true && updated[0].presentationTime == 20)
+        precondition(updated[0].hdPhoto?.deltaSeconds == 0.125 && updated[0].hdPhoto?.presentationTime == 20.125)
         precondition(updated.count == 2 && updated[0].id == new.id && updated[0].hasPhoto == true)
         precondition(updated[0].ndStops == 6 && updated[0].rollName == "Trip" && updated[0].frameLabel == "12A")
         try await store.updateLabels(legacy.id, rollName: " ", frameLabel: nil)
@@ -118,7 +142,8 @@ import ImageIO
         let orphan = root.appendingPathComponent(legacy.id.uuidString + "/thumb.jpg")
         try jpeg.write(to: orphan)
         let before = try await store.storageUsage()
-        precondition(before.photoCount == 1 && before.photoBytes == jpeg.count)
+        let hdJPEG = try Data(contentsOf: root.appendingPathComponent(new.id.uuidString + "/hd/hd.jpg"))
+        precondition(before.photoCount == 2 && before.photoBytes == jpeg.count + hdJPEG.count)
         precondition(before.scanCount == 3 && before.scanBytes == first.bytes + second.bytes + third.bytes)
         precondition(before.cacheBytes > 0 && before.otherBytes > jpeg.count)
         try await store.clearThumbnailCache()
@@ -140,6 +165,9 @@ import ImageIO
         let recovered = try await reopened.load()
         precondition(recovered.count == 2 && recovered[1].roll == nil && recovered[1].rollName == nil)
         precondition(!fm.fileExists(atPath: interrupted.path))
+        let retainedHD = try await reopened.hdImage(new.id)
+        precondition(retainedHD?.width == 1024 && retainedHD?.height == 768)
+        precondition(recovered[0].hdPhoto?.width == 1024 && recovered[0].hdPhoto?.height == 768)
         let scans = try await reopened.scans(new.id)
         precondition(scans.count == 2 && scans.first(where: { $0.id == second.id })?.alignment == adjustment)
         precondition(scans.first(where: { $0.id == first.id })?.alignment == .init())
@@ -158,8 +186,18 @@ import ImageIO
             _ = try await reopened.importScan(legacy.id, data: jpeg)
             fatalError("Deleted reading recreated")
         } catch is CocoaError {}
+        try Data([0, 1]).write(to: root.appendingPathComponent(new.id.uuidString + "/hd/info.json"))
+        let damaged = try await reopened.load()
+        let preserved = try await reopened.image(new.id)
+        precondition(damaged.count == 1 && damaged[0].hdPhoto == nil && preserved?.width == 512)
         try await reopened.delete(new.id)
         try await reopened.delete(new.id)
+        let removedHD = try await reopened.hdImage(new.id)
+        precondition(removedHD == nil)
+        do {
+            try await reopened.attachHD(new.id, image: hd, presentationTime: 21)
+            fatalError("Late photo callback recreated a deleted reading")
+        } catch is CocoaError {}
         let deleted = try await ReadingStore(directory: root, defaults: defaults).load()
         precondition(deleted.isEmpty)
         let empty = try await reopened.storageUsage()

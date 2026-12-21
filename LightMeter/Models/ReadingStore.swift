@@ -38,6 +38,10 @@ actor ReadingStore {
         let existing = try read(record.id)
         var updated = record
         updated.hasPhoto = existing.hasPhoto
+        updated.hdRequested = existing.hdRequested
+        updated.hdPhoto = existing.hdPhoto
+        updated.presentationTime = existing.presentationTime
+        updated.sessionGeneration = existing.sessionGeneration
         updated.simulationKey = existing.simulationKey
         updated.scanCorrection = existing.scanCorrection
         updated.filmGrain = existing.filmGrain
@@ -77,6 +81,41 @@ actor ReadingStore {
         // The cached thumbnail is expendable, including when the disk is full.
         try? encode(rebuilt, to: small)
         return rebuilt
+    }
+
+    // Publish the rendered photo and its timing together. A late capture can never
+    // recreate a deleted reading, replace its metering frame or overwrite another HD shot.
+    func attachHD(_ id: UUID, image: CGImage, presentationTime: Double) throws {
+        try prepare()
+        let record = try read(id)
+        let folder = location(id)
+        guard record.hasPhoto == true, let frameTime = record.presentationTime,
+              (presentationTime - frameTime).isFinite,
+              files.fileExists(atPath: folder.appendingPathComponent("photo.jpg").path)
+        else { throw CocoaError(.fileWriteUnknown) }
+        let target = folder.appendingPathComponent("hd")
+        guard !files.fileExists(atPath: target.path) else { throw CocoaError(.fileWriteFileExists) }
+        let info = HDPhotoInfo(width: image.width, height: image.height, presentationTime: presentationTime,
+                               deltaSeconds: presentationTime - frameTime)
+        try Task.checkCancellation()
+        let stage = temporary()
+        try files.createDirectory(at: stage, withIntermediateDirectories: false)
+        do {
+            try encode(image, to: stage.appendingPathComponent("hd.jpg"))
+            try JSONEncoder().encode(info).write(to: stage.appendingPathComponent("info.json"))
+            try Task.checkCancellation()
+            try files.moveItem(at: stage, to: target)
+        } catch {
+            try? files.removeItem(at: stage)
+            throw error
+        }
+    }
+
+    func hdImage(_ id: UUID) throws -> CGImage? {
+        try prepare()
+        let url = location(id).appendingPathComponent("hd/hd.jpg")
+        guard files.fileExists(atPath: url.path) else { return nil }
+        return try decode(url)
     }
 
     func delete(_ id: UUID) throws {
@@ -128,13 +167,21 @@ actor ReadingStore {
 
     private func read(_ id: UUID) throws -> FrameRecord {
         let data = try Data(contentsOf: location(id).appendingPathComponent("record.json"))
-        let record = try JSONDecoder().decode(FrameRecord.self, from: data)
+        var record = try JSONDecoder().decode(FrameRecord.self, from: data)
         guard record.id == id else { throw CocoaError(.fileReadCorruptFile) }
+        // An unavailable or damaged attachment must not block the rest of the library.
+        let hd = location(id).appendingPathComponent("hd")
+        if files.fileExists(atPath: hd.appendingPathComponent("hd.jpg").path) {
+            record.hdPhoto = try? JSONDecoder().decode(HDPhotoInfo.self,
+                from: Data(contentsOf: hd.appendingPathComponent("info.json")))
+        }
         return record
     }
 
     private func write(_ record: FrameRecord, to folder: URL) throws {
-        let data = try JSONEncoder().encode(record)
+        var metadata = record
+        metadata.hdPhoto = nil // The authoritative metadata lives with the attachment.
+        let data = try JSONEncoder().encode(metadata)
         try data.write(to: folder.appendingPathComponent("record.json"), options: .atomic)
     }
 
@@ -142,6 +189,7 @@ actor ReadingStore {
         let staging = temporary()
         try files.createDirectory(at: staging, withIntermediateDirectories: false)
         var record = input
+        record.hdPhoto = nil
         do {
             if let photo {
                 let original = staging.appendingPathComponent("photo.jpg")
@@ -297,7 +345,7 @@ extension ReadingStore {
                 guard info.isRegularFile == true, let size = info.fileSize else { continue }
                 let bytes = Int64(size)
                 switch name {
-                case "photo.jpg" where record:
+                case "photo.jpg" where record, "hd.jpg" where folder.lastPathComponent == "hd":
                     usage.photoCount += 1
                     usage.photoBytes += bytes
                 case "scan.jpg" where scan:

@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>latent 潜像 · 胶片测光表</title>
+<style>
+  :root {
+    --paper: #F4F1EA;
+    --ink: #141311;
+    --ink-muted: rgba(20, 19, 17, 0.56);
+    --ink-hair: rgba(20, 19, 17, 0.16);
+    --paper-muted: rgba(244, 241, 234, 0.58);
+    --paper-hair: rgba(244, 241, 234, 0.18);
+    --red: #D9381E;
+    --font-sans: "Helvetica Neue", -apple-system, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-mono: "SF Mono", "Menlo", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #0B0A09;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Viewport scaler */
+  .stage {
+    position: relative;
+    transform-origin: center center;
+    will-change: transform;
+  }
+
+  /* Base Poster: 1080 x 1350 */
+  .poster {
+    display: none;
+    position: relative;
+    width: 1080px;
+    height: 1350px;
+    background: var(--paper);
+    color: var(--ink);
+    overflow: hidden;
+    padding: 56px 64px 52px;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .poster.active { display: flex; }
+
+  .poster.dark {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* Cover 1080 x 1920 adaptation */
+  .poster#p1.tall {
+    height: 1920px;
+    padding: 72px 64px 64px;
+  }
+
+  /* Subtle darkroom film grain */
+  .poster::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    z-index: 50;
+  }
+
+  /* Shared Swiss Editorial Folio Bar */
+  .folio {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--ink-hair);
+    z-index: 2;
+  }
+  .poster.dark .folio { border-bottom-color: var(--paper-hair); }
+  .folio-mid { color: var(--ink-muted); }
+  .poster.dark .folio-mid { color: var(--paper-muted); }
+  .preview-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot-red {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--red);
+    display: inline-block;
+  }
+
+  /* Editorial Title Block */
+  .head-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 32px;
+    margin-top: 28px;
+    margin-bottom: 28px;
+  }
+  .title-cn {
+    font-size: 54px;
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  .sub-cn {
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ink-muted);
+    margin-top: 12px;
+    letter-spacing: 0.02em;
+  }
+  .poster.dark .sub-cn { color: var(--paper-muted); }
+  .wordmark-sm {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -0.065em;
+    line-height: 0.85;
+  }
+
+  /* Footer Bar */
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-top: 20px;
+    border-top: 1px solid var(--ink-hair);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+  }
+  .poster.dark .foot {
+    border-top-color: var(--paper-hair);
+    color: var(--paper-muted);
+  }
+  .foot strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .poster.dark .foot strong { color: var(--paper); }
+
+  /* ================= POSTER 1: COVER ================= */
+  #p1 .mast {
+    margin-top: 18px;
+    position: relative;
+  }
+  #p1 .wordmark-giant {
+    font-size: 318px;
+    font-weight: 700;
+    letter-spacing: -0.072em;
+    line-height: 0.78;
+    margin-left: -14px;
+    color: var(--ink);
+    user-select: none;
+  }
+  #p1 .cover-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 26px;
+    padding-bottom: 24px;
+  }
+  #p1 .cover-theme {
+    font-size: 42px;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+  }
+  #p1 .cover-desc {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+  #p1 .cover-photo-wrap {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+    background: #1B2424;
+  }
+  #p1 .cover-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 72%;
+    display: block;
+  }
+  #p1.tall .cover-photo {
+    object-position: center 62%;
+  }
+  /* Minimal optical registration mark on cover photo */
+  .reg-mark {
+    position: absolute;
+    bottom: 28px;
+    right: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    background: rgba(20, 19, 17, 0.72);
+    backdrop-filter: blur(8px);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    letter-spacing: 0.08em;
+  }
+  .crosshair {
+    position: absolute;
+    top: 32%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .crosshair::before, .crosshair::after {
+    content: "";
+    position: absolute;
+    background: rgba(244, 241, 234, 0.7);
+  }
+  .crosshair::before { left: 50%; top: 0; width: 1px; height: 100%; }
+  .crosshair::after { top: 50%; left: 0; height: 1px; width: 100%; }
+  .crosshair-dot {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--red);
+    transform: translate(-50%, -50%);
+  }
+
+  /* ================= POSTER 2: ASPECT RATIO FRAMING ================= */
+  .vf-stage {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 32px;
+  }
+  .vf-canvas {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.4 / 1;
+    overflow: hidden;
+    background: #000;
+  }
+  .vf-canvas img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: brightness(0.92) contrast(1.04);
+  }
+  /* Darkened outer crop mask outside 6x7 */
+  .vf-mask-l, .vf-mask-r {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 5.357%;
+    background: rgba(20, 19, 17, 0.62);
+  }
+  .vf-mask-l { left: 0; }
+  .vf-mask-r { right: 0; }
+
+  /* 6x7 Active Frameline */
+  .frame-67 {
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 5.357%; right: 5.357%;
+    border: 1.5px solid rgba(244, 241, 234, 0.92);
+  }
+  /* Vermilion corner L-brackets */
+  .bracket {
+    position: absolute;
+    width: 24px; height: 24px;
+    border-color: var(--red);
+    border-style: solid;
+    border-width: 0;
+  }
+  .b-tl { top: -2px; left: -2px; border-top-width: 3px; border-left-width: 3px; }
+  .b-tr { top: -2px; right: -2px; border-top-width: 3px; border-right-width: 3px; }
+  .b-bl { bottom: -2px; left: -2px; border-bottom-width: 3px; border-left-width: 3px; }
+  .b-br { bottom: -2px; right: -2px; border-bottom-width: 3px; border-right-width: 3px; }
+
+  /* Inner 6x6 dashed guide */
+  .frame-66 {
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 10%; right: 10%;
+    border-left: 1px dashed rgba(244, 241, 234, 0.42);
+    border-right: 1px dashed rgba(244, 241, 234, 0.42);
+  }
+  .frame-tag {
+    position: absolute;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    padding: 4px 8px;
+  }
+  .tag-67 { top: 14px; left: 14px; background: var(--red); color: var(--paper); }
+  .tag-66 { top: 14px; left: 50%; transform: translateX(-50%); color: rgba(244,241,234,0.75); }
+  .tag-35 { bottom: 14px; left: 16px; color: rgba(244,241,234,0.6); }
+
+  /* Format selector strip */
+  .format-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid var(--paper-hair);
+    border-bottom: 1px solid var(--paper-hair);
+  }
+  .fmt-item {
+    padding: 22px 20px;
+    border-right: 1px solid var(--paper-hair);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fmt-item:last-child { border-right: none; }
+  .fmt-item.is-active {
+    background: rgba(244, 241, 234, 0.06);
+    position: relative;
+  }
+  .fmt-item.is-active::before {
+    content: "";
+    position: absolute;
+    top: -1px; left: 0; right: 0;
+    height: 3px;
+    background: var(--red);
+  }
+  .fmt-name {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 600;
+  }
+  .fmt-spec {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--paper-muted);
+  }
+
+  /* ================= POSTER 3: ZONE METERING ================= */
+  .zone-photo {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.4 / 1;
+    overflow: hidden;
+    background: #141311;
+  }
+  .zone-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .spot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .spot-ring {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2px solid var(--paper);
+    position: relative;
+    box-shadow: 0 0 0 1px rgba(20,19,17,0.45);
+  }
+  .spot-ring::after {
+    content: "";
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    background: var(--paper);
+  }
+  .spot.primary .spot-ring {
+    width: 42px;
+    height: 42px;
+    border-color: var(--red);
+    border-width: 2.5px;
+  }
+  .spot.primary .spot-ring::after {
+    inset: 15px;
+    background: var(--red);
+  }
+  .spot-label {
+    background: rgba(20, 19, 17, 0.82);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 5px 10px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .spot.primary .spot-label {
+    background: var(--red);
+  }
+
+  /* Zone System Scale 0 - X */
+  .zone-panel {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .zone-bar {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 4px;
+  }
+  .z-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .z-swatch {
+    width: 100%;
+    height: 54px;
+    border: 1px solid rgba(20,19,17,0.12);
+    position: relative;
+  }
+  .z-num {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--ink-muted);
+  }
+  .z-cell.marked .z-num {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .z-pin {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink);
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .z-cell.pin-red .z-pin { background: var(--red); width: 10px; height: 10px; top: -15px; }
+
+  .meter-readout {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--ink-hair);
+    padding-top: 20px;
+    font-family: var(--font-mono);
+  }
+  .mr-item small {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+  .mr-item span {
+    font-size: 38px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .mr-item.accent span { color: var(--red); }
+
+  /* ================= POSTER 4: SNAPSHOT & EXIF LOG ================= */
+  .log-card {
+    flex: 1;
+    background: var(--paper);
+    color: var(--ink);
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .film-col {
+    background: #1B1A18;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+  }
+  .sprockets {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  .sprocket {
+    width: 22px;
+    height: 14px;
+    border-radius: 3px;
+    background: #0B0A09;
+    border: 1px solid rgba(244,241,234,0.08);
+  }
+  .film-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    margin: 18px 0;
+    border: 1px solid rgba(244,241,234,0.12);
+  }
+  .film-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 75%;
+  }
+  .film-edge-code {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: #D98A3C;
+    letter-spacing: 0.12em;
+  }
+
+  .data-col {
+    padding: 40px 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 16px;
+  }
+  .log-frame-id {
+    font-family: var(--font-mono);
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+  .log-stock {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--red);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+  .log-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+  }
+  .log-table tr {
+    border-bottom: 1px solid var(--ink-hair);
+  }
+  .log-table td {
+    padding: 16px 0;
+    font-size: 18px;
+  }
+  .log-table td:first-child {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    width: 44%;
+  }
+  .log-table td:last-child {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .log-note {
+    background: rgba(20, 19, 17, 0.05);
+    padding: 16px 18px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+    border-left: 3px solid var(--red);
+  }
+
+  /* ================= POSTER 5: POST-SCAN COMPARISON ================= */
+  .compare-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.48 / 1;
+    overflow: hidden;
+    background: #141311;
+    cursor: ew-resize;
+    user-select: none;
+    touch-action: none;
+  }
+  .cmp-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .cmp-layer img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  /* Right: Developed Film Scan */
+  .cmp-developed img {
+    filter: sepia(.46) contrast(1.08) saturate(1.22);
+  }
+  /* Left: Metered Reference (clipped dynamically) */
+  .cmp-metered {
+    clip-path: inset(0 50% 0 0);
+  }
+  .cmp-metered img {
+    filter: none;
+  }
+
+  .cmp-badge {
+    position: absolute;
+    top: 22px;
+    padding: 7px 14px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    z-index: 5;
+  }
+  .badge-left {
+    left: 22px;
+    background: rgba(20, 19, 17, 0.78);
+    color: var(--paper);
+  }
+  .badge-right {
+    right: 22px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .cmp-divider {
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 50%;
+    width: 2px;
+    background: var(--red);
+    transform: translateX(-50%);
+    z-index: 10;
+    pointer-events: none;
+  }
+  .cmp-handle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--red);
+    color: var(--paper);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+  }
+
+  .cmp-captions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid var(--ink-hair);
+  }
+  .cmp-col h4 {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    color: var(--red);
+    margin-bottom: 8px;
+  }
+  .cmp-col p {
+    font-size: 19px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+
+  /* Subtle floating pager (hidden on exact 1080px screenshot viewports) */
+  .pager {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    padding: 6px 10px;
+    background: rgba(20, 19, 17, 0.85);
+    border: 1px solid rgba(244, 241, 234, 0.16);
+    border-radius: 999px;
+    z-index: 100;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .pager a {
+    color: rgba(244, 241, 234, 0.65);
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    transition: 0.15s;
+  }
+  .pager a.on {
+    background: var(--red);
+    color: var(--paper);
+  }
+  @media (width: 1080px) {
+    .pager { display: none; }
+  }
+
+  :root {--ink-muted:#534e47;--paper-muted:#d1cfc8}
+  .folio,.foot,.preview-tag,.frame-tag,.cmp-badge,.fmt-spec,.cmp-col h4 {font-size:20px}
+  .sub-cn,.cmp-col p,.log-note {font-size:25px}
+  .log-table td:first-child,.log-table td:last-child {font-size:24px;padding:24px 0}
+  #p1 .wordmark-giant {letter-spacing:-.052em;font-size:355px}
+  #p1 .cover-desc,.reg-mark {font-size:20px}
+  .frame-66 {border-color:white;border-width:2px}
+  .tag-66,.tag-35 {background:#12110fc9;color:white}
+  .zones {position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr)}
+  .zones div {display:grid;place-items:center;outline:1px solid #fff9}
+  .zones span {background:#151311cf;padding:7px 16px;color:white;font:32px Menlo}
+  .zones div:nth-child(2) span {background:var(--red)}
+  .zones div:nth-child(7) span {color:#aee4ff}
+  .compare-wrap {aspect-ratio:1.25}
+  .title-cn {font-size:52px}
+  .film-frame {aspect-ratio:2/3}
+  .film-frame img {object-position:center}
+  .poster.tall .folio>span:first-child {font-size:0}
+  .poster.tall .folio>span:first-child:after {content:'latent';font-size:24px}
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+
+  <!-- ==================== #1 COVER (1080x1350 & 1080x1920) ==================== -->
+  <section class="poster" id="p1" data-hash="#1">
+    <div class="folio">
+      <span>NO. 01 / 05</span>
+      <span class="folio-mid">潜像 · 胶片测光表</span>
+      <span class="preview-tag"><i class="dot-red"></i>设计预览</span>
+    </div>
+
+    <div class="mast">
+      <div class="wordmark-giant">latent</div>
+      <div class="cover-meta">
+        <div class="cover-theme">看见尚未显影的光</div>
+        <div class="cover-desc">
+          ANALOG LIGHT METER<br>
+          LAGO DI BRAIES · ITALY
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-photo-wrap">
+      <img class="cover-photo" src="../braies/photo.jpg" alt="Lago di Braies">
+      <div class="crosshair"><div class="crosshair-dot"></div></div>
+      <div class="reg-mark">
+        <i class="dot-red"></i>
+        <span>EV100 12.9 · f/11 · 1/250s · ISO 400</span>
+      </div>
+    </div>
+
+    <div class="foot" style="margin-top: 20px;">
+      <span><strong>latent 潜像</strong> — 胶片测光表</span>
+      <span>曝光读数示意</span>
+    </div>
+  </section>
+
+  <!-- ==================== #2 ASPECT RATIO FRAMING ==================== -->
+  <section class="poster dark" id="p2" data-hash="#2">
+    <div class="folio">
+      <span>NO. 02 / 05</span>
+      <span class="folio-mid">画幅取景 · VIEWFINDER</span>
+      <span class="preview-tag"><i class="dot-red"></i>设计预览</span>
+    </div>
+
+    <div class="head-grid">
+      <div>
+        <h1 class="title-cn">山和湖，留多少？</h1>
+        <p class="sub-cn">选好焦距，切换画幅，看看湖岸落在画面哪里。</p>
+      </div>
+      <div class="wordmark-sm">latent</div>
+    </div>
+
+    <div class="vf-stage">
+      <div class="vf-canvas">
+        <img src="../braies/features/evening.jpg" alt="Evening lake reflection">
+        <div class="vf-mask-l"></div>
+        <div class="vf-mask-r"></div>
+        <div class="frame-67">
+          <div class="bracket b-tl"></div>
+          <div class="bracket b-tr"></div>
+          <div class="bracket b-bl"></div>
+          <div class="bracket b-br"></div>
+          <span class="frame-tag tag-67">6×7 · ACTIVE</span>
+          <div class="frame-66">
+            <span class="frame-tag tag-66">6×6</span>
+          </div>
+        </div>
+        <span class="frame-tag tag-35">80 mm</span>
+      </div>
+
+      <div class="format-strip">
+        <div class="fmt-item">
+          <span class="fmt-name">135</span>
+          <span class="fmt-spec">36 × 24 mm</span>
+        </div>
+        <div class="fmt-item">
+          <span class="fmt-name">645</span><span class="fmt-spec">56 × 41.5 mm</span></div><div class="fmt-item"><span class="fmt-name">6×6</span>
+          <span class="fmt-spec">56 × 56 mm</span>
+        </div>
+        <div class="fmt-item is-active">
+          <span class="fmt-name">6×7</span>
+          <span class="fmt-spec">70 × 56 mm</span>
+        </div>
+        <div class="fmt-item">
+          <span class="fmt-name">4×5</span>
+          <span class="fmt-spec">120 × 96 mm</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span><strong>OPTICAL FRAMELINES</strong> · 画幅示意</span>
+      <span>看见尚未显影的光</span>
+    </div>
+  </section>
+
+  <!-- ==================== #3 ZONE METERING ==================== -->
+  <section class="poster" id="p3" data-hash="#3">
+    <div class="folio">
+      <span>NO. 03 / 05</span>
+      <span class="folio-mid">分区测光 · ZONE METERING</span>
+      <span class="preview-tag"><i class="dot-red"></i>设计预览</span>
+    </div>
+
+    <div class="head-grid">
+      <div>
+        <h1 class="title-cn">天光和树影，差几档？</h1>
+        <p class="sub-cn">锁定同一帧，查看 9、16 或 25 个区域的明暗差。</p>
+      </div>
+      <div class="wordmark-sm">latent</div>
+    </div>
+
+    <div class="zone-photo">
+      <img src="../braies/features/evening.jpg" alt="Zone metering on sunset mountains">
+      <div class="zones"><div><span>+0.7</span></div><div><span>+2.0</span></div><div><span>+1.5</span></div><div><span>−1.4</span></div><div><span>0.0</span></div><div><span>+0.8</span></div><div><span>−2.0</span></div><div><span>−0.5</span></div><div><span>−0.3</span></div></div></div>
+    <div class="zone-panel">
+      <div class="zone-bar" id="zoneBar"></div>
+      <div class="meter-readout">
+        <div class="mr-item">
+          <small>APERTURE</small>
+          <span>f/8</span>
+        </div>
+        <div class="mr-item accent">
+          <small>SHUTTER</small>
+          <span>1/60s</span>
+        </div>
+        <div class="mr-item">
+          <small>FILM ISO</small>
+          <span>400</span>
+        </div>
+        <div class="mr-item">
+          <small>EV SPAN</small>
+          <span>4.0 EV</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot" style="margin-top: 18px;">
+      <span><strong>9 ZONES</strong> · 相对曝光示意</span>
+      <span>看见尚未显影的光</span>
+    </div>
+  </section>
+
+  <!-- ==================== #4 SNAPSHOT & EXIF LOG ==================== -->
+  <section class="poster dark" id="p4" data-hash="#4">
+    <div class="folio">
+      <span>NO. 04 / 05</span>
+      <span class="folio-mid">测光留档 · EXPOSURE LOG</span>
+      <span class="preview-tag"><i class="dot-red"></i>设计预览</span>
+    </div>
+
+    <div class="head-grid">
+      <div>
+        <h1 class="title-cn">把这一刻的光也记下</h1>
+        <p class="sub-cn">开启「测光并拍照」，把取景照片和曝光建议一起保存。</p>
+      </div>
+      <div class="wordmark-sm">latent</div>
+    </div>
+
+    <div class="log-card">
+      <div class="film-col">
+        <div class="sprockets">
+          <span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span>
+          <span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span>
+        </div>
+        <div class="film-frame">
+          <img src="../braies/photo.jpg" alt="Reference frame">
+        </div>
+        <div class="film-edge-code">
+          <span>KODAK PORTRA 400</span>
+          <span>14A ▸</span>
+        </div>
+        <div class="sprockets" style="margin-top: 14px;">
+          <span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span>
+          <span class="sprocket"></span><span class="sprocket"></span><span class="sprocket"></span>
+        </div>
+      </div>
+
+      <div class="data-col">
+        <div>
+          <div class="log-header">
+            <span class="log-frame-id">#14A</span>
+            <span class="log-stock">ROLL 08 · 135</span>
+          </div>
+          <table class="log-table">
+            <tr><td>Aperture</td><td>f/11</td></tr>
+            <tr><td>Shutter</td><td>1/250s</td></tr>
+            <tr><td>Film ISO</td><td>400</td></tr>
+            <tr><td>Lens</td><td>50 mm</td></tr>
+            <tr><td>Film</td><td>Portra 400</td></tr>
+            <tr><td>Timestamp</td><td>11:24 · OCT 18</td></tr>
+          </table>
+        </div>
+        <div class="log-note">
+          卷名和底片编号可以留空，等冲扫回来再补。
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span><strong>EXPOSURE LOG</strong> · 本地记录示意</span>
+      <span>看见尚未显影的光</span>
+    </div>
+  </section>
+
+  <!-- ==================== #5 POST-SCAN COMPARISON ==================== -->
+  <section class="poster" id="p5" data-hash="#5">
+    <div class="folio">
+      <span>NO. 05 / 05</span>
+      <span class="folio-mid">冲扫对照 · SCAN COMPARISON</span>
+      <span class="preview-tag"><i class="dot-red"></i>设计预览</span>
+    </div>
+
+    <div class="head-grid">
+      <div>
+        <h1 class="title-cn">底片洗好，再看那天的光</h1>
+        <p class="sub-cn">导入冲扫图，手动对齐，滑动分界线对照明暗细节。</p>
+      </div>
+      <div class="wordmark-sm">latent</div>
+    </div>
+
+    <div class="compare-wrap" id="compareWrap">
+      <div class="cmp-layer cmp-developed">
+        <img src="../braies/photo.jpg" alt="Developed film scan">
+      </div>
+      <div class="cmp-layer cmp-metered" id="cmpMetered">
+        <img src="../braies/photo.jpg" alt="Metered reference">
+      </div>
+      <span class="cmp-badge badge-left">测光照片 · 14A</span>
+      <span class="cmp-badge badge-right">冲扫示意 · 14A</span>
+      <div class="cmp-divider" id="cmpDivider">
+        <div class="cmp-handle">↔</div>
+      </div>
+    </div>
+
+    <div class="cmp-captions">
+      <div class="cmp-col">
+        <h4>01 / METERED REFERENCE</h4>
+        <p>拍摄时留下的取景照片。那天，阳光刚好照到对岸的岩壁。</p>
+      </div>
+      <div class="cmp-col">
+        <h4>02 / DEVELOPED SCAN</h4>
+        <p>岩壁上的纹理还在吗？看看树影里又留住了多少细节。</p>
+      </div>
+    </div>
+
+    <div class="foot" style="margin-top: auto;">
+      <span><strong>latent 潜像</strong> · 胶片测光表</span>
+      <span>同一照片调色演示</span>
+    </div>
+  </section>
+
+</div>
+
+<nav class="pager" id="pager">
+  <a href="#1">01 封面</a>
+  <a href="#2">02 画幅</a>
+  <a href="#3">03 分区</a>
+  <a href="#4">04 留档</a>
+  <a href="#5">05 对照</a>
+</nav>
+
+<script>
+  // Build Ansel Adams 11-step Zone Scale (0 - X)
+  const zoneBar = document.getElementById('zoneBar');
+  const zones = ['0','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+  const grays = ['#080808','#191919','#2B2B2B','#404040','#595959','#767676','#949494','#B2B2B2','#CECECE','#E6E6E6','#FAFAFA'];
+  zones.forEach((label, i) => {
+    const cell = document.createElement('div');
+    const isRed = i === 3;
+    const isMark = i === 3 || i === 5 || i === 7;
+    cell.className = 'z-cell' + (isMark ? ' marked' : '') + (isRed ? ' pin-red' : '');
+    cell.innerHTML = `<div class="z-swatch" style="background:${grays[i]}">${isMark ? '<span class="z-pin"></span>' : ''}</div><span class="z-num">${label}</span>`;
+    zoneBar.appendChild(cell);
+  });
+
+  // Hash routing & responsive 1080x1350 / 1080x1920 scaling
+  const posters = Array.from(document.querySelectorAll('.poster'));
+  const pagerLinks = Array.from(document.querySelectorAll('.pager a'));
+  const stage = document.getElementById('stage');
+  const p1 = document.getElementById('p1');
+
+  function updateLayout() {
+    const hash = /^#[1-5]$/.test(location.hash) ? location.hash : '#1';
+    posters.forEach(p => p.classList.toggle('active', p.dataset.hash === hash));
+    pagerLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === hash));
+
+    // Adapt #1 to 1080x1920 when viewport is tall (aspect ratio <= 1080/1650)
+    const isTall = hash === '#1' && (window.innerHeight / window.innerWidth >= 1.55);
+    p1.classList.toggle('tall', isTall);
+
+    const targetW = 1080;
+    const targetH = isTall ? 1920 : 1350;
+    const scale = Math.min(window.innerWidth / targetW, window.innerHeight / targetH);
+    stage.style.transform = `scale(${scale})`;
+  }
+
+  window.addEventListener('hashchange', updateLayout);
+  window.addEventListener('resize', updateLayout);
+  window.addEventListener('keydown', (e) => {
+    const cur = parseInt((location.hash || '#1').slice(1), 10) || 1;
+    if (e.key === 'ArrowRight' && cur < 5) location.hash = '#' + (cur + 1);
+    if (e.key === 'ArrowLeft' && cur > 1) location.hash = '#' + (cur - 1);
+  });
+  updateLayout();
+
+  // Interactive comparison slider for Poster #5
+  const cmpWrap = document.getElementById('compareWrap');
+  const cmpMetered = document.getElementById('cmpMetered');
+  const cmpDivider = document.getElementById('cmpDivider');
+  let dragging = false;
+
+  function setSlider(clientX) {
+    const rect = cmpWrap.getBoundingClientRect();
+    const pct = Math.max(8, Math.min(92, ((clientX - rect.left) / rect.width) * 100));
+    cmpMetered.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+    cmpDivider.style.left = pct + '%';
+  }
+
+  cmpWrap.addEventListener('pointerdown', (e) => { dragging = true; cmpWrap.setPointerCapture(e.pointerId); setSlider(e.clientX); });
+  cmpWrap.addEventListener('pointermove', (e) => { if (dragging) setSlider(e.clientX); });
+  cmpWrap.addEventListener('pointerup', () => { dragging = false; });
+</script>
+</body>
+</html>

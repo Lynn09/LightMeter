@@ -20,7 +20,7 @@ struct FilmCalibrationView: View {
                     }
                 }
             } label: {
-                LabeledContent(calibration.isCustom ? "自定宽容度" : "预估宽容度",
+                LabeledContent(calibration.isCustom ? String(localized: "自定宽容度") : String(localized: "预估宽容度"),
                                value: calibration.displayRange(for: film))
             }
             .monospacedDigit()
@@ -30,7 +30,7 @@ struct FilmCalibrationView: View {
     }
 
     private func formatted(_ value: Double) -> String {
-        String(format: "%+.1f EV", value)
+        String(format: "%+.1f EV", locale: .current, value)
     }
 
     private func thirds(_ key: KeyPath<FilmCalibration, Int>) -> Binding<Int> {

@@ -54,7 +54,10 @@ struct ScanSection: View {
                 await reload()
                 selection = []
                 importing = false
-                if !failed.isEmpty { message = "第 " + failed.joined(separator: "、") + " 张导入失败。请检查照片格式和剩余空间。" }
+                if !failed.isEmpty {
+                    let items = ListFormatter.localizedString(byJoining: failed)
+                    message = String(localized: "第 \(items) 张导入失败。请检查照片格式和剩余空间。")
+                }
             }
         }
         .confirmationDialog("移除这张冲扫副本及其对齐设置？", isPresented: Binding(
@@ -63,7 +66,7 @@ struct ScanSection: View {
             Button("移除本机副本", role: .destructive) {
                 Task {
                     do { try await store.removeScan(shot.id, scan: scan.id); await reload() }
-                    catch { message = "移除失败，请重试。" }
+                    catch { message = String(localized: "移除失败，请重试。") }
                 }
             }
         }
@@ -74,7 +77,7 @@ struct ScanSection: View {
 
     private func reload() async {
         do { scans = try await store.scans(shot.id) }
-        catch { message = "无法读取冲扫列表。" }
+        catch { message = String(localized: "无法读取冲扫列表。") }
     }
 }
 
@@ -127,6 +130,7 @@ struct ScanHost: UIViewControllerRepresentable {
         info.text = host.shot.film + " · " + host.shot.settings
         info.textAlignment = .center
         info.adjustsFontSizeToFitWidth = true
+        hint.numberOfLines = 2
         for label in [info, hint] {
             label.textColor = UIColor(MeterStyle.paper)
             label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
@@ -167,7 +171,7 @@ struct ScanHost: UIViewControllerRepresentable {
         slider.addTarget(self, action: #selector(changed), for: .valueChanged)
         picker.showsMenuAsPrimaryAction = true
         picker.menu = UIMenu(children: scans.indices.map { i in
-            UIAction(title: "冲扫 #\(i + 1)") { [weak self] _ in self?.select(i) }
+            UIAction(title: String(localized: "冲扫 #\(i + 1)")) { [weak self] _ in self?.select(i) }
         })
         done.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -193,11 +197,11 @@ struct ScanHost: UIViewControllerRepresentable {
 
     private func select(_ i: Int) {
         index = i
-        picker.setTitle("冲扫 #\(i + 1) ▾", for: .normal)
+        picker.setTitle(String(localized: "冲扫 #\(i + 1) ▾"), for: .normal)
         film.image = nil
         phone.image = nil
         mode(false)
-        hint.text = "正在读取…"
+        hint.text = String(localized: "正在读取…")
         job?.cancel()
         let store = host.store, id = host.shot.id, scan = scans[i].id
         let hd = host.highResolution
@@ -225,17 +229,17 @@ struct ScanHost: UIViewControllerRepresentable {
         slider.superview?.isHidden = !paired
         phone.isHidden = !paired
         phone.alpha = edit ? 0.5 : 1
-        action.setTitle(edit ? "保存对齐" : "手动对齐", for: .normal)
-        done.setTitle(edit ? "取消" : "完成", for: .normal)
-        left.setTitle(edit ? "重置" : host.highResolution ? "高清" : "手机", for: .normal)
-        right.setTitle(edit ? "1×" : "冲扫", for: .normal)
+        action.setTitle(edit ? String(localized: "保存对齐") : String(localized: "手动对齐"), for: .normal)
+        done.setTitle(edit ? String(localized: "取消") : String(localized: "完成"), for: .normal)
+        left.setTitle(edit ? String(localized: "重置") : host.highResolution ? String(localized: "高清") : String(localized: "手机"), for: .normal)
+        right.setTitle(edit ? "1×" : String(localized: "冲扫"), for: .normal)
         slider.minimumValue = edit ? 0.5 : 0
         slider.maximumValue = edit ? 4 : 1
         slider.value = edit ? Float(draft.scale) : 0.5
-        slider.accessibilityLabel = edit ? "冲扫缩放" : "对比分界"
-        hint.text = edit ? "拖动画面平移 · 滑动调节缩放" :
-            (host.shot.simulationKey == nil ? "左 · 手机原色     右 · 真实冲扫" : "左 · 胶片模拟     右 · 真实冲扫")
-        if !paired { hint.text = film.image == nil ? "冲扫读取失败" : "仅显示冲扫" }
+        slider.accessibilityLabel = edit ? String(localized: "冲扫缩放") : String(localized: "对比分界")
+        hint.text = edit ? String(localized: "拖动画面平移 · 滑动调节缩放") :
+            (host.shot.simulationKey == nil ? String(localized: "左 · 手机原色     右 · 真实冲扫") : String(localized: "左 · 胶片模拟     右 · 真实冲扫"))
+        if !paired { hint.text = film.image == nil ? String(localized: "冲扫读取失败") : String(localized: "仅显示冲扫") }
         update()
     }
 
@@ -295,7 +299,7 @@ struct ScanHost: UIViewControllerRepresentable {
                 try await host.store.align(host.shot.id, scan: scans[index].id, to: draft)
                 scans[index].alignment = draft
                 mode(false)
-            } catch { hint.text = "未能保存，请重试" }
+            } catch { hint.text = String(localized: "未能保存，请重试") }
         }
     }
 }

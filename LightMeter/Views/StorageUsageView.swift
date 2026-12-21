@@ -63,10 +63,10 @@ struct StorageUsageView: View {
 
     private func breakdown(_ usage: StorageUsage) -> some View {
         let categories = [
-            Category(id: "取景照片", count: usage.photoCount, bytes: usage.photoBytes, color: MeterStyle.amber),
-            Category(id: "冲扫副本", count: usage.scanCount, bytes: usage.scanBytes, color: MeterStyle.shadow),
-            Category(id: "缩略图缓存", count: nil, bytes: usage.cacheBytes, color: MeterStyle.paper),
-            Category(id: "记录及其他", count: nil, bytes: usage.otherBytes, color: MeterStyle.secondary)
+            Category(id: String(localized: "取景照片"), count: usage.photoCount, bytes: usage.photoBytes, color: MeterStyle.amber),
+            Category(id: String(localized: "冲扫副本"), count: usage.scanCount, bytes: usage.scanBytes, color: MeterStyle.shadow),
+            Category(id: String(localized: "缩略图缓存"), count: nil, bytes: usage.cacheBytes, color: MeterStyle.paper),
+            Category(id: String(localized: "记录及其他"), count: nil, bytes: usage.otherBytes, color: MeterStyle.secondary)
         ]
         let total = categories.reduce(Int64.zero) { $0 + $1.bytes }
         return Section {
@@ -114,7 +114,7 @@ struct StorageUsageView: View {
             usage = try await history.store.storageUsage()
             cleared = clear
         } catch {
-            failure = clear ? "缓存未能全部清理，请重新检查用量。" : "暂时无法读取存储用量。"
+            failure = clear ? String(localized: "缓存未能全部清理，请重新检查用量。") : String(localized: "暂时无法读取存储用量。")
             usage = nil
         }
     }

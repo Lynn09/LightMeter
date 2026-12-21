@@ -8,8 +8,9 @@ extension ZoneMap {
     }
 
     func scaleTitle(_ cell: Cell) -> String {
-        let role = cell.id == low ? "暗部 " : cell.id == high ? "高光 " : "选区 "
-        return role + title(cell)
+        if cell.id == low { return String(localized: "暗部 \(title(cell))") }
+        if cell.id == high { return String(localized: "高光 \(title(cell))") }
+        return String(localized: "选区 \(title(cell))")
     }
 
     func title(_ cell: Cell) -> String {
@@ -54,8 +55,10 @@ struct ZoneMeteringOverlay: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(cell.coordinate + (cell.id == map.low ? " 最暗区" : cell.id == map.high ? " 最亮区" : " 区"))
-                .accessibilityValue(String(format: "%+.1f EV", cell.offset) + (cell.clipped ? "，预览截断" : ""))
+                .accessibilityLabel(cell.id == map.low ? String(localized: "\(cell.coordinate) 最暗区")
+                    : cell.id == map.high ? String(localized: "\(cell.coordinate) 最亮区")
+                    : String(localized: "\(cell.coordinate) 区"))
+                .accessibilityValue(String(format: "%+.1f EV", locale: .current, cell.offset) + (cell.clipped ? String(localized: "，预览截断") : ""))
                 .accessibilityHint("在分区尺上定位，再点一次恢复明暗标记")
                 .accessibilityAddTraits(focused ? .isSelected : [])
                 .position(x: (CGFloat(column) + 0.5) * width, y: (CGFloat(row) + 0.5) * height)
@@ -73,7 +76,7 @@ struct ZoneMeteringOverlay: View {
             }
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(marked ? map.tint(cell) : MeterStyle.paper.opacity(0.8))
-            Text(String(format: "%+.1f", abs(cell.offset) < 0.05 ? 0 : cell.offset))
+            Text(String(format: "%+.1f", locale: .current, abs(cell.offset) < 0.05 ? 0 : cell.offset))
                 .font(.system(size: 13, weight: .medium).monospacedDigit())
                 .foregroundStyle(risk == .shadow ? MeterStyle.shadow : MeterStyle.paper)
         }

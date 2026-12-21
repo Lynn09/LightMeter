@@ -123,9 +123,9 @@ struct CoffeeSupportView: View {
                 case .unverified:
                     Text("暂时无法验证交易。请先查看 App Store 购买记录，避免重复付款。")
                 case .restricted, .unavailable, .failed:
-                    Text(store.state == .restricted ? "此设备已限制 App 内购买。" :
-                            store.state == .failed ? "交易未能确认，请先查看 App Store 购买记录。" :
-                            "暂时无法获取赞助选项，请稍后再试。")
+                    Text(store.state == .restricted ? String(localized: "此设备已限制 App 内购买。") :
+                            store.state == .failed ? String(localized: "交易未能确认，请先查看 App Store 购买记录。") :
+                            String(localized: "暂时无法获取赞助选项，请稍后再试。"))
                     Button("重新获取价格") { Task { await store.load() } }
                 }
             }.meterSection()

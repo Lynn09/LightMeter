@@ -116,7 +116,7 @@ struct CameraPreviewView: View {
                     .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 8))
                     .padding(16)
                 } else if !isSessionRunning || isMetering {
-                    ProgressView(isMetering ? "正在测光…" : "正在启动相机…")
+                    ProgressView(isMetering ? String(localized: "正在测光…") : String(localized: "正在启动相机…"))
                         .tint(.white)
                         .foregroundStyle(.white)
                         .padding(16)
@@ -131,7 +131,7 @@ struct CameraPreviewView: View {
             }
             .overlay(alignment: .topTrailing) {
                 if abs(previewCompensation) > 0.01 {
-                    Text(String(format: "模拟预览 %+.1f EV", previewCompensation))
+                    Text(String(format: NSLocalizedString("模拟预览 %+.1f EV", comment: ""), locale: .current, previewCompensation))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(.white)
                         .padding(8)

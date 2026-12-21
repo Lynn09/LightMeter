@@ -10,7 +10,7 @@ final class ReadingHistory: ObservableObject {
 
     func load() async {
         do { records = try await store.load() }
-        catch { errorMessage = "无法加载记录。请检查设备存储空间后重试。" }
+        catch { errorMessage = String(localized: "无法加载记录。请检查设备存储空间后重试。") }
     }
 
     typealias HDCapture = Task<(image: CGImage, presentationTime: Double)?, Never>
@@ -42,7 +42,7 @@ final class ReadingHistory: ObservableObject {
             } catch {
                 hd?.cancel()
                 failed = (record, photo)
-                errorMessage = "未能保存这次测光。请检查剩余空间后重试。"
+                errorMessage = String(localized: "未能保存这次测光。请检查剩余空间后重试。")
             }
         }
     }
@@ -120,10 +120,10 @@ struct ReadingHistoryView: View {
                     Image(systemName: history.records.isEmpty ? "lightmeter" : "magnifyingglass")
                         .font(.title2)
                         .foregroundStyle(MeterStyle.amber)
-                    Text(history.records.isEmpty ? "还没有测光记录" : "没有匹配的记录")
+                    Text(history.records.isEmpty ? String(localized: "还没有测光记录") : String(localized: "没有匹配的记录"))
                         .font(.headline)
                         .foregroundStyle(MeterStyle.paper)
-                    Text(history.records.isEmpty ? "开启「测光并拍照」后，照片和参数会保存在这里。" : "试试其他卷名、张号或胶片名。")
+                    Text(history.records.isEmpty ? String(localized: "开启「测光并拍照」后，照片和参数会保存在这里。") : String(localized: "试试其他卷名、张号或胶片名。"))
                         .font(.subheadline)
                         .foregroundStyle(MeterStyle.secondary)
                         .multilineTextAlignment(.center)
@@ -182,7 +182,7 @@ extension FrameRecord {
         "\(ExposureCalculator.formatAperture(aperture))    \(ExposureCalculator.formatShutterSpeed(shutter))    EI \(ei)"
     }
     var caption: String {
-        let title = rollName ?? roll.map { "第 \($0) 卷" }
+        let title = rollName ?? roll.map { String(localized: "第 \($0) 卷") }
         let frame = frameLabel ?? number.map(String.init)
         return [title, frame.map { $0.hasPrefix("#") ? $0 : "#\($0)" }]
             .compactMap { $0 }.joined(separator: " · ")
@@ -203,7 +203,7 @@ private struct ReadingImage: View {
                 Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: thumbnail ? .fill : .fit)
             } else if shot.hasPhoto != true || unavailable {
                 if thumbnail { Image(systemName: "lightmeter").foregroundStyle(MeterStyle.secondary) }
-                else { Text(unavailable ? "照片暂时无法读取" : "仅保存了曝光参数").font(.caption) }
+                else { Text(unavailable ? String(localized: "照片暂时无法读取") : String(localized: "仅保存了曝光参数")).font(.caption) }
             } else { ProgressView() }
         }
         .task(id: shot.id) {
@@ -241,7 +241,7 @@ private struct ReadingDetail: View {
                         Text("高清照片").tag(true)
                     }
                     .pickerStyle(.segmented)
-                    Text(String(format: "高清 %d × %d · 相对静帧 %+.0f ms", hd.width, hd.height, hd.deltaSeconds * 1000))
+                    Text(String(format: NSLocalizedString("高清 %d × %d · 相对静帧 %+.0f ms", comment: ""), locale: .current, hd.width, hd.height, hd.deltaSeconds * 1000))
                         .font(.caption.monospacedDigit()).foregroundStyle(MeterStyle.secondary)
                 } else if shot.hdRequested == true {
                     Text("高清照片未保存，已保留测光静帧。").font(.caption)
@@ -250,33 +250,33 @@ private struct ReadingDetail: View {
                     .id(highResolution)
                 Text(shot.settings).font(.headline.monospacedDigit())
                 if let key = shot.simulationKey {
-                    Text((key == "kodak_ektachrome_100" ? "近似模拟 · " : "胶片模拟 · ") + (FilmPreset.allPresets.first { $0.simulationProfile == key }?.name ?? key))
+                    Text((key == "kodak_ektachrome_100" ? String(localized: "近似模拟 · ") : String(localized: "胶片模拟 · ")) + (FilmPreset.allPresets.first { $0.simulationProfile == key }?.name ?? key))
                         .foregroundStyle(MeterStyle.amber)
                     if let correction = shot.scanCorrection, correction != ScanCorrection() {
                         Text("冲扫校正 v\(correction.version) · \(correction.summary)").font(.caption)
                     }
                     if shot.filmGrain == true || shot.filmHalation == true {
-                        Text([shot.filmGrain == true ? "胶片颗粒" : nil, shot.filmHalation == true ? "高光光晕" : nil]
+                        Text([shot.filmGrain == true ? String(localized: "胶片颗粒") : nil, shot.filmHalation == true ? String(localized: "高光光晕") : nil]
                             .compactMap { $0 }.joined(separator: " · ")).font(.caption)
                     }
                 } else if shot.hasPhoto == true {
                     Text("原色照片").foregroundStyle(MeterStyle.secondary)
                 }
                 if let gate = shot.filmGate {
-                    Text("画幅 " + gate + (shot.finderZoom.map { String(format: " · %.2f×", $0) } ?? ""))
+                    Text(String(localized: "画幅 ") + gate + (shot.finderZoom.map { String(format: " · %.2f×", locale: .current, $0) } ?? ""))
                 }
-                Text(String(format: "EV100 %.1f   %+.1f EV   %d mm", shot.ev, shot.adjustment, shot.focalLength))
+                Text(String(format: "EV100 %.1f   %+.1f EV   %d mm", locale: .current, shot.ev, shot.adjustment, shot.focalLength))
                 if let nd = shot.ndStops {
-                    Text(String(format: "ND %d 档 · 胶片补偿 +%.2f EV · %.2f 秒", nd, shot.filmCorrection ?? 0, shot.shutter))
+                    Text(String(format: NSLocalizedString("ND %d 档 · 胶片补偿 +%.2f EV · %.2f 秒", comment: ""), locale: .current, nd, shot.filmCorrection ?? 0, shot.shutter))
                 }
-                if let distance = shot.distance { Text(String(format: "对焦 %.2f m", distance)) }
+                if let distance = shot.distance { Text("对焦 \(DistanceDisplay().string(distance))") }
                 Text(shot.date.formatted(date: .long, time: .standard)).font(.caption)
             }
             if let times = shot.sampledAt, let values = shot.sampledEVs,
                times.count == values.count, !times.isEmpty {
                 Section("多点测光 · 采样顺序") {
                     ForEach(values.indices, id: \.self) { i in
-                        LabeledContent(String(format: "%d · EV100 %.2f", i + 1, values[i])) {
+                        LabeledContent(String(format: "%d · EV100 %.2f", locale: .current, i + 1, values[i])) {
                             Text(times[i], format: .dateTime.hour().minute().second().secondFraction(.fractional(2)))
                         }
                         .monospacedDigit()

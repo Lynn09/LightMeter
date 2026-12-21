@@ -31,7 +31,7 @@ struct ExposureDial: View {
                         Button {
                             select(index)
                         } label: {
-                            Text(stops[index].map(format) ?? "自动")
+                            Text(stops[index].map(format) ?? String(localized: "自动"))
                                 .font(.subheadline.weight(.medium).monospacedDigit())
                                 .lineLimit(1).minimumScaleFactor(0.65)
                                 .scaleEffect(centered ? 1.12 : 0.95)

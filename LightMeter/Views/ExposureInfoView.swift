@@ -13,9 +13,9 @@ struct ExposureInfoView: View {
         let shutter = viewModel.lockedShutter.map(ExposureCalculator.formatShutterSpeed)
             ?? point?.formattedShutterSpeed ?? (hasReading ? viewModel.currentExposure.formattedShutterSpeed : "—")
         HStack(spacing: 0) {
-            readout("光圈", value: aperture, locked: viewModel.isApertureLocked, action: onApertureTap)
+            readout(String(localized: "光圈"), value: aperture, locked: viewModel.isApertureLocked, action: onApertureTap)
             Rectangle().fill(MeterStyle.line).frame(width: 1, height: 40)
-            readout("快门", value: shutter, locked: viewModel.lockedShutter != nil, action: onShutterTap)
+            readout(String(localized: "快门"), value: shutter, locked: viewModel.lockedShutter != nil, action: onShutterTap)
         }
         .overlay(alignment: .top) { MeterRule() }
         .padding(.horizontal, MeterStyle.inset)
@@ -37,7 +37,7 @@ struct ExposureInfoView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(locked ? "锁定" + title : "自动" + title)
+        .accessibilityLabel(locked ? String(localized: "锁定\(title)") : String(localized: "自动\(title)"))
         .accessibilityValue(value)
     }
 }

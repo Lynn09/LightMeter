@@ -6,6 +6,12 @@ enum RangefinderReadingTests {
         func check(_ condition: @autoclosure () -> Bool, _ message: String) {
             guard condition() else { fatalError(message) }
         }
+        let us = DistanceDisplay(locale: Locale(identifier: "en_US"))
+        let cn = DistanceDisplay(locale: Locale(identifier: "zh_CN"))
+        let france = DistanceDisplay(locale: Locale(identifier: "fr_FR"))
+        check(us.string(1) == "3.28 ft" && us.string(nil) == "— ft", "US display units")
+        check(cn.string(1) == "1.00 m" && cn.string(.infinity) == "∞ m", "Metric display units")
+        check(france.string(1.5) == "1,50 m", "Regional decimal separator")
         let surface = Array(repeating: Float(2), count: 23) + [.nan, 100]
         check(RangefinderReading.distance(from: surface) == 2, "Reject invalid pixels and use the median surface distance")
         check(RangefinderReading.distance(from: [.nan, 0, -.infinity, 20]) == nil, "Invalid and out-of-range depths must not become distances")

@@ -23,7 +23,7 @@ struct DistanceControls: View {
 
     private var tint: Color { reading.isLocked ? MeterStyle.amber : MeterStyle.paper }
     private var distanceText: String {
-        reading.meters.map { String(format: "%.2f m", $0) } ?? "— m"
+        DistanceDisplay().string(reading.meters)
     }
 
     var body: some View {
@@ -32,8 +32,9 @@ struct DistanceControls: View {
                 Text(distanceText)
                     .font(.system(size: 22, weight: .medium, design: .default))
                     .monospacedDigit()
-                Text(reading.isLocked ? "距离已锁定" : (reading.meters == nil ? status : "实时测距"))
+                Text(reading.isLocked ? String(localized: "距离已锁定") : (reading.meters == nil ? status : String(localized: "实时测距")))
                     .font(.system(size: 11))
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(tint.opacity(0.75))
             }
             .accessibilityElement(children: .combine)
@@ -41,9 +42,10 @@ struct DistanceControls: View {
             Spacer(minLength: 8)
 
             Button(action: onToggleLock) {
-                Label(reading.isLocked ? "解锁" : "锁定",
+                Label(reading.isLocked ? String(localized: "解锁") : String(localized: "锁定"),
                       systemImage: reading.isLocked ? "lock.fill" : "lock.open")
                     .font(.system(size: 13, weight: .medium))
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
                     .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
@@ -51,7 +53,7 @@ struct DistanceControls: View {
             }
             .buttonStyle(.plain)
             .disabled(!isSupported || (reading.meters == nil && !reading.isLocked))
-            .accessibilityLabel(reading.isLocked ? "解锁测距" : "锁定测距")
+            .accessibilityLabel(reading.isLocked ? String(localized: "解锁测距") : String(localized: "锁定测距"))
             .accessibilityHint("锁定当前距离，再次点击恢复实时测距")
         }
         .foregroundStyle(tint)

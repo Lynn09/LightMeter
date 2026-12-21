@@ -7,7 +7,10 @@ final class DiagnosticSession: ObservableObject {
     struct Row: Identifiable {
         let id: String
         let value: String
-        init(_ label: String, _ value: String) { id = label; self.value = value }
+        init(_ label: String.LocalizationValue, _ value: String) {
+            id = String(localized: label)
+            self.value = value
+        }
     }
     @Published private(set) var rows: [Row] = []
     @Published private(set) var recording = false
@@ -48,18 +51,25 @@ final class DiagnosticSession: ObservableObject {
         let lastPhoto = history.records.first { $0.hdRequested == true }
         func number(_ value: Double?, _ digits: Int = 2) -> String {
             guard let value, value.isFinite else { return "—" }
-            return String(format: "%.*f", digits, value)
+            return String(format: "%.*f", locale: .current, digits, value)
         }
         let thermal: String
         switch ProcessInfo.processInfo.thermalState {
-        case .nominal: thermal = "正常"
-        case .fair: thermal = "轻微升温"
-        case .serious: thermal = "较热"
-        case .critical: thermal = "严重过热"
-        @unknown default: thermal = "未知"
+        case .nominal: thermal = String(localized: "正常")
+        case .fair: thermal = String(localized: "轻微升温")
+        case .serious: thermal = String(localized: "较热")
+        case .critical: thermal = String(localized: "严重过热")
+        @unknown default: thermal = String(localized: "未知")
+        }
+        let mode: String
+        switch model.mode {
+        case .spot: mode = String(localized: "单点测光")
+        case .metering: mode = String(localized: "多点测光")
+        case .zones: mode = String(localized: "分区测光")
+        case .rangefinder: mode = String(localized: "测距")
         }
         rows = [
-            Row("相机", camera.isRunning ? "运行中" : "未运行"),
+            Row("相机", camera.isRunning ? String(localized: "运行中") : String(localized: "未运行")),
             Row("手机镜头", camera.isRunning ? stats.lens : "—"),
             Row("视频分辨率", camera.isRunning && stats.width > 0 ? "\(stats.width) × \(stats.height)" : "—"),
             Row("变焦倍数", camera.isRunning && stats.width > 0 ? number(stats.zoom) : "—"),
@@ -69,19 +79,23 @@ final class DiagnosticSession: ObservableObject {
             Row("平均渲染耗时 ms", number(stats.renderMS)),
             Row("系统热状态", thermal),
             Row("内存占用 MiB", number(Self.memory(), 1)),
-            Row("测光模式", model.mode.rawValue),
+            Row("测光模式", mode),
             Row("测点数", String(live?.cells.count ?? points.count)),
             Row("原始 EV100", number(original)),
             Row("校准后 EV100", number(measured)),
             Row("推荐 EV100", number(points.isEmpty ? nil : measured - exposure.adjustment)),
-            Row("最近高清尺寸", lastPhoto?.hdPhoto.map { "\($0.width) × \($0.height)" } ?? (lastPhoto == nil ? "—" : "已回退")),
+            Row("最近高清尺寸", lastPhoto?.hdPhoto.map { "\($0.width) × \($0.height)" } ?? (lastPhoto == nil ? "—" : String(localized: "已回退"))),
             Row("相对静帧时差 ms", number(lastPhoto?.hdPhoto.map { $0.deltaSeconds * 1000 }, 1))
         ]
         guard recording else { return }
-        if csv.isEmpty { csv = "经过秒数," + rows.map(\.id).joined(separator: ",") + "\n" }
-        csv += number(now - started) + "," + rows.map(\.value).joined(separator: ",") + "\n"
+        if csv.isEmpty { csv = ([String(localized: "经过秒数")] + rows.map(\.id)).map(Self.field).joined(separator: ",") + "\n" }
+        csv += ([number(now - started)] + rows.map(\.value)).map(Self.field).joined(separator: ",") + "\n"
         count += 1
         if now - started >= 600 || count >= 650 { stop() }
+    }
+
+    private static func field(_ value: String) -> String {
+        "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
     private static func memory() -> Double? {
@@ -118,7 +132,7 @@ struct DiagnosticsView: View {
     var body: some View {
         Form {
             Section {
-                Button(session.recording ? "停止记录" : "开始记录") {
+                Button(session.recording ? String(localized: "停止记录") : String(localized: "开始记录")) {
                     if session.recording { session.stop() } else { session.start() }
                 }
                 if session.count > 0 {

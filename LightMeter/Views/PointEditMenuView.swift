@@ -23,7 +23,7 @@ struct PointEditMenuView: View {
                 .disabled(cameraManager.isMetering)
                 if point.rawEV100 != nil && point.cameraID != nil {
                     Button("校准") {
-                        referenceEV = String(format: "%.2f", point.ev)
+                        referenceEV = String(format: "%.2f", locale: .current, point.ev)
                         showingCalibration = true
                     }
                 }
@@ -35,6 +35,7 @@ struct PointEditMenuView: View {
                 .accessibilityLabel("删除测光点")
             }
             .buttonStyle(.borderless)
+            .lineLimit(1).minimumScaleFactor(0.75)
             if let calibrationError { Text(calibrationError).foregroundStyle(.orange) }
         }
         .alert("对照校准", isPresented: $showingCalibration) {
@@ -44,7 +45,7 @@ struct PointEditMenuView: View {
                 guard let reference = Double(referenceEV.replacingOccurrences(of: ",", with: ".")),
                       let raw = point.rawEV100, let cameraID = point.cameraID,
                       let offset = cameraManager.calibrate(rawEV100: raw, referenceEV100: reference, cameraID: cameraID) else {
-                    calibrationError = "请输入有效 EV100，校准差应在 ±5 档内。"
+                    calibrationError = String(localized: "请输入有效 EV100，校准差应在 ±5 档内。")
                     return
                 }
                 viewModel.applyCalibration(cameraID: cameraID, offset: offset)

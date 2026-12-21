@@ -24,7 +24,7 @@ struct LongExposureView: View {
                 Form {
                     Section {
                         VStack(spacing: 8) {
-                            Text(deadline != nil ? "剩余时间" : finished ? "计时结束 · 请关闭快门" : "建议曝光时间")
+                            Text(deadline != nil ? String(localized: "剩余时间") : finished ? String(localized: "计时结束 · 请关闭快门") : String(localized: "建议曝光时间"))
                                 .font(.subheadline)
                             Text(durationText(deadline != nil ? remaining : exposure.seconds))
                                 .font(.system(size: 45, weight: .medium, design: .rounded))
@@ -37,12 +37,14 @@ struct LongExposureView: View {
                     Section {
                         LabeledContent("基础快门", value: ExposureCalculator.formatShutterSpeed(base))
                         Picker("ND 减光", selection: $ndStops) {
-                            ForEach(0...20, id: \.self) { Text("\($0) 档").tag($0) }
+                            ForEach(0...20, id: \.self) { index in
+                                Text(index == 1 ? String(localized: "1 档") : String(localized: "\(index) 档")).tag(index)
+                            }
                         }
                         LabeledContent("减光后", value: durationText(exposure.filtered))
                         Picker("倒易律补偿", selection: $correction) {
                             ForEach(corrections, id: \.self) { stop in
-                                Text(stop == 0 ? "关闭" : String(format: "+%.2f EV", stop)).tag(stop)
+                                Text(stop == 0 ? String(localized: "不补偿") : String(format: "+%.2f EV", locale: .current, stop)).tag(stop)
                             }
                         }
                     } footer: {
@@ -53,7 +55,7 @@ struct LongExposureView: View {
                         if deadline != nil {
                             Button("停止计时", role: .destructive) { stop() }
                         } else {
-                            Button(finished ? "再次计时" : "开始 B 门计时") {
+                            Button(finished ? String(localized: "再次计时") : String(localized: "开始 B 门计时")) {
                                 finished = false
                                 remaining = exposure.seconds
                                 deadline = ContinuousClock.now.advanced(by: .seconds(exposure.seconds))
@@ -69,7 +71,7 @@ struct LongExposureView: View {
                 }
                 .navigationTitle("ND 与长曝光")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button("关闭") { dismiss() }.disabled(deadline != nil) }
+                .toolbar { Button("返回") { dismiss() }.disabled(deadline != nil) }
                 .interactiveDismissDisabled(deadline != nil)
                 .onChange(of: ndStops) { _ in finished = false }
                 .onChange(of: correction) { _ in finished = false }
@@ -83,22 +85,22 @@ struct LongExposureView: View {
     }
 
     private func durationText(_ seconds: Double) -> String {
-        if seconds < 1 && deadline == nil { return String(format: "1/%.3g s", 1 / seconds) }
-        if seconds < 60 { return String(format: "%.2f s", seconds) }
-        guard seconds <= 86400 else { return String(format: "%.2f 小时", seconds / 3600) }
+        if seconds < 1 && deadline == nil { return String(format: "1/%.3g s", locale: .current, 1 / seconds) }
+        if seconds < 60 { return String(format: "%.2f s", locale: .current, seconds) }
+        guard seconds <= 86400 else { return String(format: NSLocalizedString("%.2f 小时", comment: ""), locale: .current, seconds / 3600) }
         let total = Int(seconds.rounded(.up))
-        return String(format: "%02d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+        return String(format: "%02d:%02d:%02d", locale: .current, total / 3600, total / 60 % 60, total % 60)
     }
 
     private var reference: String {
         // Fujifilm RVP50 and RDP III data sheets include the indicated CC filters.
         if film == .velvia50 {
-            return "富士参考（含校色滤镜）：4 秒 5M +⅓ 档，8 秒 7.5M +½ 档，16 秒 10M +⅔ 档，32 秒 12.5M +1 档。请手动选择补偿。"
+            return String(localized: "富士参考（含校色滤镜）：4 秒 5M +⅓ 档，8 秒 7.5M +½ 档，16 秒 10M +⅔ 档，32 秒 12.5M +1 档。请手动选择补偿。")
         }
         if film == .provia100F {
-            return "富士参考：1/4000 至 128 秒无需补偿。4 分钟配 2.5G 滤镜增加 ⅓ 档。请手动选择补偿。"
+            return String(localized: "富士参考：1/4000 至 128 秒无需补偿。4 分钟配 2.5G 滤镜增加 ⅓ 档。请手动选择补偿。")
         }
-        return "按胶片资料或试拍结果手动选择补偿。此处将补偿档数折算为延长曝光时间。"
+        return String(localized: "按胶片资料或试拍结果手动选择补偿。此处将补偿档数折算为延长曝光时间。")
     }
 
     private func updateTimer() {

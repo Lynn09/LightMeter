@@ -54,3 +54,17 @@ struct RangefinderReading {
         lastUpdate = nil
     }
 }
+
+/// Keep depth, calibration and stored readings in meters. Only convert for display.
+struct DistanceDisplay {
+    var locale: Locale = .current
+
+    private var feet: Bool { locale.measurementSystem == .us }
+    func string(_ meters: Double?, includeUnit: Bool = true) -> String {
+        let suffix = includeUnit ? (feet ? " ft" : " m") : ""
+        guard let meters, !meters.isNaN else { return "—" + suffix }
+        guard meters.isFinite else { return "∞" + suffix }
+        let value = feet ? Measurement(value: meters, unit: UnitLength.meters).converted(to: .feet).value : meters
+        return String(format: "%.2f", locale: locale, value) + suffix
+    }
+}

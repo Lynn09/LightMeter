@@ -19,9 +19,9 @@ struct TopToolbar: View {
                         HStack(spacing: 6) {
                             Text(calibration.displayRange(for: currentFilm))
                             if let lockedDistance {
-                                Label(String(format: "%.2f m", lockedDistance), systemImage: "lock.fill")
+                                Label(DistanceDisplay().string(lockedDistance), systemImage: "lock.fill")
                                     .foregroundStyle(MeterStyle.amber)
-                                    .accessibilityLabel(String(format: "距离已锁定 %.2f 米", lockedDistance))
+                                    .accessibilityLabel(String(localized: "距离已锁定 \(DistanceDisplay().string(lockedDistance))"))
                             }
                         }
                         .font(MeterStyle.label).foregroundStyle(MeterStyle.secondary).lineLimit(1).minimumScaleFactor(0.75)
@@ -34,7 +34,7 @@ struct TopToolbar: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(effectiveISO == currentFilm.iso ? "ISO \(currentFilm.iso)" : "EI \(effectiveISO)").font(MeterStyle.label).foregroundStyle(MeterStyle.secondary).lineLimit(1).minimumScaleFactor(0.75)
-                Text("EV100  \(currentEV.flatMap { $0.isFinite ? String(format: "%.1f", $0) : nil } ?? "—")")
+                Text("EV100  \(currentEV.flatMap { $0.isFinite ? String(format: "%.1f", locale: .current, $0) : nil } ?? "—")")
                     .font(.headline.weight(.medium)).monospacedDigit()
             }
         }

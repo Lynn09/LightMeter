@@ -197,7 +197,7 @@ struct MainMeteringView: View {
                         Spacer()
                         if let profile = viewModel.selectedFilm.simulationProfile, localProfiles.contains(profile) {
                             Button { simulationEnabled.toggle() } label: {
-                                Text(simulationEnabled ? (profile == "kodak_ektachrome_100" ? "近似" : "模拟") : "原色")
+                                Text(simulationEnabled ? (profile == "kodak_ektachrome_100" ? String(localized: "近似") : String(localized: "模拟")) : String(localized: "原色"))
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(simulationEnabled ? MeterStyle.amber : MeterStyle.paper)
                                     .frame(width: 50, height: 32)
@@ -207,7 +207,7 @@ struct MainMeteringView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("胶片模拟")
-                            .accessibilityValue(simulationEnabled ? "开启" : "关闭")
+                            .accessibilityValue(simulationEnabled ? String(localized: "开启") : String(localized: "关闭"))
                             .accessibilityHint("切换原色与模拟预览，已保存照片保持不变")
                         }
                     }.padding(8)
@@ -283,7 +283,7 @@ struct MainMeteringView: View {
         }
     }
 
-    private func tab(_ title: String, distance: Bool) -> some View {
+    private func tab(_ title: LocalizedStringKey, distance: Bool) -> some View {
         let active = distance == viewModel.showRangefinder
         return Button { viewModel.showRangefinder = distance } label: {
             Text(title)
@@ -318,7 +318,7 @@ struct MainMeteringView: View {
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("画幅 " + format.rawValue)
+                    .accessibilityLabel("画幅 \(format.rawValue)")
                     .accessibilityAddTraits(active ? .isSelected : [])
                 }
             }
@@ -341,7 +341,7 @@ struct MainMeteringView: View {
                             ForEach(cameraManager.lenses) { lens in Text(lens.name).tag(lens.id) }
                         }
                     } label: {
-                        Label(cameraManager.lenses.first { $0.id == preferredLens }?.name ?? "自动", systemImage: "camera")
+                        Label(cameraManager.lenses.first { $0.id == preferredLens }?.name ?? String(localized: "自动"), systemImage: "camera")
                             .frame(minHeight: 44)
                     }
                     Spacer()
@@ -382,15 +382,16 @@ struct MainMeteringView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("画幅与焦距")
-                    .accessibilityValue(framing ? "\(gate.rawValue)，\(focalLength) mm" : "原生取景")
-                    .accessibilityHint(finderLocked ? "当前读数已锁定，清空后可调整" : "展开或收起取景控件")
+                    .accessibilityValue(framing ? String(localized: "\(gate.rawValue)，\(focalLength) mm") : String(localized: "原生取景"))
+                    .accessibilityHint(finderLocked ? String(localized: "当前读数已锁定，清空后可调整") : String(localized: "展开或收起取景控件"))
                     .disabled(finderLocked)
                 }
                 if let map = zoneMap, let index = map.selected {
                     let cell = map.cells[index]
                     Button { selectedZone = nil } label: {
-                        Text(map.title(cell) + String(format: "  %+.1f EV  ×", cell.offset))
+                        Text(map.title(cell) + String(format: "  %+.1f EV  ×", locale: .current, cell.offset))
                             .font(MeterStyle.label.monospacedDigit())
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(map.tint(cell))
                             .frame(minHeight: MeterStyle.target)
                     }
@@ -420,7 +421,7 @@ struct MainMeteringView: View {
                 meteringControls.hidden().overlay {
                     VStack(spacing: 12) {
                         DistanceControls(reading: cameraManager.rangefinder,
-                                     status: cameraManager.hasPermission ? cameraManager.rangefinderStatus : "需要相机权限",
+                                     status: cameraManager.hasPermission ? cameraManager.rangefinderStatus : String(localized: "需要相机权限"),
                                      isSupported: cameraManager.supportsLiDAR,
                                      onToggleLock: cameraManager.toggleDistanceLock)
                         depthReadout
@@ -535,13 +536,13 @@ struct MainMeteringView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("曝光辅助")
-        .accessibilityValue(assistMode.rawValue)
+        .accessibilityValue(assistMode.displayName)
         .accessibilityHint("依次切换明暗警示、假色分区和关闭")
     }
 
     private var isMeteringMode: Bool { !viewModel.showRangefinder }
 
-    private func methodButton(_ method: ViewfinderMode, label: String, symbol: String) -> some View {
+    private func methodButton(_ method: ViewfinderMode, label: LocalizedStringKey, symbol: String) -> some View {
         let selected = viewModel.mode == method
         return Button {
             viewModel.mode = method
@@ -571,7 +572,7 @@ struct MainMeteringView: View {
                 } else if showingFrozen, let id = savedIDs[viewModel.mode],
                           let record = history.records.first(where: { $0.id == id }), record.hdRequested == true {
                     if let hd = record.hdPhoto {
-                        Text(String(format: "已定格 · 高清 %d × %d · %+.0f ms", hd.width, hd.height, hd.deltaSeconds * 1000))
+                        Text(String(format: NSLocalizedString("已定格 · 高清 %d × %d · %+.0f ms", comment: ""), locale: .current, hd.width, hd.height, hd.deltaSeconds * 1000))
                     } else {
                         Text("已定格 · 高清不可用，已保留静帧")
                     }
@@ -580,24 +581,27 @@ struct MainMeteringView: View {
                 } else if viewModel.activeMethod == .zones {
                     if let map = zoneMap, let selected = map.selected {
                         let cell = map.cells[selected]
-                        Text(String(format: "%@ · 位置 %.1f 区 · 再点取消", cell.coordinate, 5 + cell.offset))
+                        Text(String(format: NSLocalizedString("%@ · 位置 %.1f 区 · 再点取消", comment: ""), locale: .current, cell.coordinate, 5 + cell.offset))
                     } else if !viewModel.meteringPoints.isEmpty {
                         Text("\(viewModel.zoneCount) 区已锁定 · ↓ 最暗　↑ 最亮 · 点格定位")
                     } else if cameraManager.zoneReading?.isStable == true {
-                        Text("\(viewModel.zoneCount) 区估算 · " + (savePhoto ? (simulationKey == nil ? "锁定并保存原色照片" : "锁定并保存模拟照片") : "仅锁定读数与画面"))
+                        let action = savePhoto
+                            ? (simulationKey == nil ? String(localized: "锁定并保存原色照片") : String(localized: "锁定并保存模拟照片"))
+                            : String(localized: "仅锁定读数与画面")
+                        Text("\(viewModel.zoneCount) 区估算 · \(action)")
                     } else {
                         Text("等待曝光稳定 · 请保持取景")
                     }
                 } else if viewModel.meteringPoints.isEmpty {
                     Text(viewModel.activeMethod == .spot
-                         ? (savePhoto ? (simulationKey == nil ? "中央测光并拍照 · 原色预览" : "中央测光并拍照 · 胶片模拟") : "仅测光 · 瞄准中央方框") : "轻点画面添加测光点")
+                         ? (savePhoto ? (simulationKey == nil ? String(localized: "中央测光并拍照 · 原色预览") : String(localized: "中央测光并拍照 · 胶片模拟")) : String(localized: "仅测光 · 瞄准中央方框")) : String(localized: "轻点画面添加测光点"))
                 } else if multiStill != nil && viewModel.mode == .metering {
                     Text("构图已定格 · 点左下方继续取景")
                 } else if spotStill != nil && viewModel.mode == .spot {
                     Text("已定格 · 点击中央键继续取景")
                 } else if let low = viewModel.meteringPoints.map(\.ev).min(),
                           let high = viewModel.meteringPoints.map(\.ev).max(), high > low {
-                    Text(String(format: "亮度跨度 %.1f EV", high - low))
+                    Text(String(format: NSLocalizedString("亮度跨度 %.1f EV", comment: ""), locale: .current, high - low))
                 } else {
                     Text("滑动分区尺补偿 · 双击归零")
                 }
@@ -676,7 +680,7 @@ struct MainMeteringView: View {
                         VStack(spacing: 2) {
                             if viewModel.mode == .metering && !viewModel.meteringPoints.isEmpty {
                                 Image(systemName: multiStill != nil ? "play.fill" : savePhoto ? "camera.fill" : "tray.and.arrow.down")
-                                Text(multiStill != nil ? "继续取景" : savePhoto ? "测光并拍照" : "保存参数").font(.caption)
+                                Text(multiStill != nil ? String(localized: "继续取景") : savePhoto ? String(localized: "测光并拍照") : String(localized: "保存参数")).font(.caption).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 80)
                             } else {
                                 Image(systemName: "photo.stack")
                                 Text("测光记录").font(.caption)
@@ -687,7 +691,7 @@ struct MainMeteringView: View {
                     .disabled(history.saving || cameraManager.isMetering)
                     Spacer()
                     Button(action: viewModel.resetShutterOffset) {
-                        Text(String(format: "%+.1f EV", viewModel.previewCompensation))
+                        Text(String(format: "%+.1f EV", locale: .current, viewModel.previewCompensation))
                             .font(.subheadline.monospacedDigit()).frame(minHeight: 44)
                     }
                     .accessibilityLabel("曝光补偿归零")
@@ -712,18 +716,19 @@ struct MainMeteringView: View {
                             Image(systemName: "play.fill").foregroundStyle(.black).allowsHitTesting(false)
                         }
                     }
-                    .accessibilityLabel(spotStill != nil ? "继续取景" : savePhoto ? "测光并拍照" : "中央测光")
+                    .accessibilityLabel(spotStill != nil ? String(localized: "继续取景") : savePhoto ? String(localized: "测光并拍照") : String(localized: "中央测光"))
                     .disabled((!cameraManager.isRunning && spotStill == nil) || cameraManager.isMetering || history.saving)
                 } else if viewModel.activeMethod == .zones {
                     zoneActions
                 } else {
                     Menu {
                         Picker("曝光策略", selection: $viewModel.strategy) {
-                            ForEach(ExposureStrategy.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                            ForEach(ExposureStrategy.allCases, id: \.self) { Text($0.displayName).tag($0) }
                         }
                     } label: {
-                        Text("\(viewModel.strategy.rawValue) · \(viewModel.meteringPoints.count) 点 ⌄")
-                            .font(.subheadline).frame(minHeight: 44)
+                        Text("\(viewModel.strategy.displayName) · \(viewModel.meteringPoints.count) 点 ⌄")
+                            .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: 124, minHeight: 44)
                     }
                     .disabled(cameraManager.isMetering || multiStill != nil)
                 }
@@ -762,19 +767,19 @@ struct MainMeteringView: View {
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.12), in: Circle())
             }
-            .accessibilityLabel(needsZoneReading ? "锁定分区读数" : "恢复实时分区测光")
+            .accessibilityLabel(needsZoneReading ? String(localized: "锁定分区读数") : String(localized: "恢复实时分区测光"))
             .disabled(history.saving || (needsZoneReading && cameraManager.zoneReading?.isStable != true))
             Button {
                 let strategies = ExposureStrategy.allCases
                 let next = (strategies.firstIndex(of: viewModel.strategy) ?? 0) + 1
                 viewModel.strategy = strategies[next % strategies.count]
             } label: {
-                Text(viewModel.strategy.rawValue)
+                Text(viewModel.strategy.displayName)
                     .font(.footnote)
-                    .frame(minWidth: 48, minHeight: 44)
+                    .lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 48, maxWidth: 80, minHeight: 44)
             }
             .accessibilityLabel("切换曝光策略")
-            .accessibilityValue(viewModel.strategy.rawValue)
+            .accessibilityValue(viewModel.strategy.displayName)
         }
     }
 
@@ -834,7 +839,7 @@ struct MainMeteringView: View {
                             Text("近似 Ektachrome 100，未核实乳剂版本。").font(.caption)
                         }
                     } else {
-                        Text(viewModel.selectedFilm.simulationProfile == nil ? "此胶片暂用原色预览" : "未加载本地色表 · 原色预览")
+                        Text(viewModel.selectedFilm.simulationProfile == nil ? String(localized: "此胶片暂用原色预览") : String(localized: "未加载本地色表 · 原色预览"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     #endif
@@ -870,7 +875,7 @@ struct MainMeteringView: View {
                                 ForEach(cameraManager.lenses) { lens in Text(lens.name).tag(lens.id) }
                             }
                             let angles = gate.angles(mm: Double(focalLength), portrait: !compact)
-                            Text(String(format: "目标视角 %.1f° × %.1f°", angles.horizontal, angles.vertical))
+                            Text(String(format: NSLocalizedString("目标视角 %.1f° × %.1f°", comment: ""), locale: .current, angles.horizontal, angles.vertical))
                             Text(cameraManager.finderStatus)
                         }
                     }
@@ -909,9 +914,9 @@ struct MainMeteringView: View {
             if let meters = cameraManager.rangefinder.meters,
                let aperture = viewModel.lockedAperture ?? viewModel.selectedPoint?.exposureParams?.aperture ?? (viewModel.currentExposure.ev.isFinite ? viewModel.currentExposure.aperture : nil),
                let depth = ExposureCalculator.depthOfField(meters: meters, focalLength: Double(focalLength), aperture: aperture, circle: circle) {
-                let far = depth.far.isInfinite ? "∞" : String(format: "%.2f", depth.far)
-                Text(String(format: "%@   景深 %.2f – %@ m", ExposureCalculator.formatAperture(aperture), depth.near, far))
-                Text(String(format: "超焦距 %.2f m", depth.hyperfocal)).foregroundStyle(.secondary)
+                let display = DistanceDisplay()
+                Text(String(format: NSLocalizedString("%@   景深 %@ – %@", comment: ""), ExposureCalculator.formatAperture(aperture), display.string(depth.near, includeUnit: false), display.string(depth.far)))
+                Text("超焦距 \(display.string(depth.hyperfocal))").foregroundStyle(.secondary)
             } else {
                 Text("测光或锁定光圈后，测距可查看景深").foregroundStyle(.secondary)
             }
@@ -1026,7 +1031,7 @@ private struct FeedbackView: View {
                 Text(version)
                 Text("在 TestFlight 中打开 LightMeter，选择发送反馈。可粘贴下方模板，补充复现步骤。提交前请检查截图中是否有私人信息。")
                 Button {
-                    UIPasteboard.general.setItems([["public.utf8-plain-text": """
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": String(localized: """
                     \(version)
                     iPhone 型号与 iOS 版本：
                     测光模式、胶片和 EI：
@@ -1036,10 +1041,10 @@ private struct FeedbackView: View {
                     预期结果：
                     实际结果：
                     对照测光表读数（可选）：
-                    """]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+                    """)]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
                     copied = true
                 } label: {
-                    Label(copied ? "已复制反馈模板" : "复制反馈模板", systemImage: "doc.on.doc")
+                    Label(copied ? String(localized: "已复制反馈模板") : String(localized: "复制反馈模板"), systemImage: "doc.on.doc")
                 }
             }
             .meterSection()

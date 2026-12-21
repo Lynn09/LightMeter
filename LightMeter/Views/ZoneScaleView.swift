@@ -16,7 +16,7 @@ struct ZoneScaleView: View {
 
     private var markerDescription: String {
         guard let map else { return "" }
-        return map.markers.map { "，" + map.scaleTitle($0) + String(format: " %+.1f EV", $0.offset) }.joined()
+        return map.markers.map { " · " + map.scaleTitle($0) + String(format: " %+.1f EV", locale: .current, $0.offset) }.joined()
     }
 
     var body: some View {
@@ -80,6 +80,7 @@ struct ZoneScaleView: View {
                         Text(map.scaleTitle(cell))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(map.tint(cell))
+                            .lineLimit(1).minimumScaleFactor(0.72).frame(width: 70)
                             .position(x: labelX, y: 8)
                     }
                 }
@@ -102,7 +103,7 @@ struct ZoneScaleView: View {
         .frame(height: map == nil ? 54 : 74)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("分区尺，曝光补偿")
-        .accessibilityValue(String(format: "%+.1f EV，胶片范围 %.1f 到 %.1f 区", compensation, minZone, maxZone) + markerDescription)
+        .accessibilityValue(String(format: NSLocalizedString("%+.1f EV，胶片范围 %.1f 到 %.1f 区", comment: ""), locale: .current, compensation, minZone, maxZone) + markerDescription)
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: onShutterOffsetEnd(-step)

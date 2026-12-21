@@ -215,6 +215,9 @@ private struct ReadingDetail: View {
                 if let key = shot.simulationKey {
                     Text((key == "kodak_ektachrome_100" ? "近似模拟 · " : "胶片模拟 · ") + (FilmPreset.allPresets.first { $0.simulationProfile == key }?.name ?? key))
                         .foregroundStyle(MeterStyle.amber)
+                    if let correction = shot.scanCorrection, correction != ScanCorrection() {
+                        Text("冲扫校正 v\(correction.version) · \(correction.summary)").font(.caption)
+                    }
                     if shot.filmGrain == true || shot.filmHalation == true {
                         Text([shot.filmGrain == true ? "胶片颗粒" : nil, shot.filmHalation == true ? "高光光晕" : nil]
                             .compactMap { $0 }.joined(separator: " · ")).font(.caption)

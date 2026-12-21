@@ -40,7 +40,13 @@ import CoreGraphics
                 precondition(bytes(preview) == bytes(photo))
                 results.insert(bytes(photo))
                 let crop = CGAffineTransform(a: 0, b: -1, c: 0.5, d: 0, tx: 0.25, ty: 1)
-                let effects = FilmEffects(grain: true, halation: true)
+                let correction = ScanCorrection(warmth: 4, tint: -2, saturation: 5)
+                let adjusted = FilmEffects(correction: correction)
+                let corrected = try PreviewPhoto(source: source, viewToSensor: .identity, compensation: ev,
+                                                 simulationKey: key, effects: adjusted).render()
+                let live = FilmRenderer.render(source, key: key, compensation: ev, effects: adjusted)!
+                precondition(bytes(live) == bytes(corrected) && bytes(live) != bytes(preview))
+                let effects = FilmEffects(grain: true, halation: true, correction: correction)
                 let frozen = FilmRenderer.render(source, key: key, compensation: ev,
                                                  effects: effects.framed(source, crop: crop))!
                 let expected = try PreviewPhoto(source: frozen, viewToSensor: crop, compensation: 0).render()

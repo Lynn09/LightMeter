@@ -68,6 +68,11 @@ import CoreGraphics
             return Array(data[start..<(start + 256 * 4)])
         }
         let plain = row(FilmEffects())
+        let warm = row(FilmEffects(correction: ScanCorrection(warmth: 10)))
+        precondition(warm[0] > plain[0] && warm[2] < plain[2])
+        let tint = row(FilmEffects(correction: ScanCorrection(tint: 10)))
+        precondition(tint[0] > plain[0] && tint[1] < plain[1])
+        precondition(row(FilmEffects(correction: ScanCorrection(version: 2, warmth: 10))) == plain)
         let grain = FilmEffects(grain: true, framePixels: 1800)
         let textured = row(grain)
         precondition(textured == row(grain) && textured != plain)

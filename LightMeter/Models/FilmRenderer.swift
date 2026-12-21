@@ -6,6 +6,7 @@ struct FilmEffects: Equatable, Sendable {
     var halation = false
     var longEdgeMM: Double = 36
     var framePixels: Double = 0
+    var correction = ScanCorrection()
 
     func framed(_ image: CGImage, crop: CGAffineTransform?) -> Self {
         guard let crop else { return self }
@@ -37,6 +38,18 @@ enum FilmRenderer {
         image = image.applyingFilter("CIColorCube", parameters: [
             "inputCubeDimension": dimension, "inputCubeData": data
         ])
+        let correction = effects.correction
+        if correction.version == 1, correction != ScanCorrection() {
+            let warm = CGFloat(correction.warmth) * 0.008
+            let tint = CGFloat(correction.tint) * 0.006
+            image = image.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: 1 + warm + tint, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: 1 - tint, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 1 - warm + tint, w: 0)
+            ]).applyingFilter("CIColorControls", parameters: [
+                kCIInputSaturationKey: 1 + Double(correction.saturation) * 0.025
+            ])
+        }
         let pixels = effects.framePixels > 0 ? effects.framePixels : max(image.extent.width, image.extent.height)
         let density = pixels / effects.longEdgeMM
         guard density.isFinite, density > 0 else { return nil }

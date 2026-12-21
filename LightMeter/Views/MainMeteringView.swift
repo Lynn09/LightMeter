@@ -41,8 +41,22 @@ struct MainMeteringView: View {
     @AppStorage("meter.simulationEnabled") private var simulationEnabled = true
     @AppStorage("meter.filmGrain") private var filmGrain = false
     @AppStorage("meter.filmHalation") private var filmHalation = false
+    @AppStorage("meter.scanCorrections.v1") private var correctionData = Data()
+    private var corrections: [String: ScanCorrection] {
+        (try? JSONDecoder().decode([String: ScanCorrection].self, from: correctionData)) ?? [:]
+    }
+
+    private func scanCorrection(_ key: String) -> Binding<ScanCorrection> {
+        Binding(get: { corrections[key] ?? ScanCorrection() }, set: { value in
+            var profiles = corrections
+            profiles[key] = value == ScanCorrection() ? nil : value
+            if let data = try? JSONEncoder().encode(profiles) { correctionData = data }
+        })
+    }
+
     private var filmEffects: FilmEffects {
-        FilmEffects(grain: filmGrain, halation: filmHalation, longEdgeMM: finder?.gate.dimensions.width ?? 36)
+        FilmEffects(grain: filmGrain, halation: filmHalation, longEdgeMM: finder?.gate.dimensions.width ?? 36,
+                    correction: simulationKey.flatMap { corrections[$0] } ?? ScanCorrection())
     }
     @State private var localProfiles: Set<String> = []
     private var simulationKey: String? {
@@ -789,6 +803,7 @@ struct MainMeteringView: View {
                         if simulationEnabled {
                             Toggle("胶片颗粒", isOn: $filmGrain)
                             Toggle("高光光晕", isOn: $filmHalation)
+                            ScanCorrectionControls(value: scanCorrection(key))
                             Text("效果随画幅变化，未选画幅时按 135 模拟。只影响预览和新照片。")
                                 .font(.caption).foregroundStyle(MeterStyle.secondary)
                         }
@@ -935,6 +950,22 @@ struct MainMeteringView: View {
 
     private func toggle(_ control: Control) {
         expandedControl = expandedControl == control ? nil : control
+    }
+}
+
+private struct ScanCorrectionControls: View {
+    @Binding var value: ScanCorrection
+
+    var body: some View {
+        DisclosureGroup("个人冲扫校正") {
+            Stepper("冷暖  \(value.warmth)", value: $value.warmth, in: -10...10)
+            Stepper("色调  \(value.tint)", value: $value.tint, in: -10...10)
+            Stepper("饱和度  \(value.saturation)", value: $value.saturation, in: -10...10)
+            Text("仅用于当前胶片。冷暖正值偏暖，色调正值偏洋红、负值偏绿。不会改变测光读数。")
+                .font(.caption).foregroundStyle(MeterStyle.secondary)
+            Button("重置此胶片的冲扫校正") { value = ScanCorrection() }
+                .disabled(value == ScanCorrection())
+        }
     }
 }
 

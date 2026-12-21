@@ -45,7 +45,7 @@ struct PreviewPhoto: Sendable {
         if let simulationKey {
             guard let crop = canvas.makeImage() else { throw CocoaError(.fileWriteUnknown) }
             if spatial { return crop }
-            guard let rendered = FilmRenderer.render(crop, key: simulationKey, compensation: compensation)
+            guard let rendered = FilmRenderer.render(crop, key: simulationKey, compensation: compensation, effects: effects)
             else { throw CocoaError(.fileWriteUnknown) }
             return rendered
         }

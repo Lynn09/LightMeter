@@ -1,5 +1,17 @@
 import Foundation
 
+/// Display-only correction after the film transform. Never feeds exposure calibration.
+struct ScanCorrection: Codable, Equatable, Sendable {
+    var version = 1
+    var warmth = 0
+    var tint = 0
+    var saturation = 0
+
+    var summary: String {
+        String(format: "冷暖 %+.0f · 色调 %+.0f · 饱和度 %+.0f", Double(warmth), Double(tint), Double(saturation))
+    }
+}
+
 struct FrameRecord: Codable, Identifiable, Sendable {
     let id: UUID
     let date: Date
@@ -25,6 +37,7 @@ struct FrameRecord: Codable, Identifiable, Sendable {
     var presentationTime: Double?
     var sessionGeneration: Int?
     var simulationKey: String?
+    var scanCorrection: ScanCorrection?
     var filmGrain: Bool?
     var filmHalation: Bool?
     var filmGate: String?

@@ -39,6 +39,7 @@ actor ReadingStore {
         var updated = record
         updated.hasPhoto = existing.hasPhoto
         updated.simulationKey = existing.simulationKey
+        updated.scanCorrection = existing.scanCorrection
         updated.filmGrain = existing.filmGrain
         updated.filmHalation = existing.filmHalation
         updated.rollName = existing.rollName
@@ -150,6 +151,7 @@ actor ReadingStore {
             record.hasPhoto = photo != nil
             record.simulationKey = photo?.simulationKey
             if record.simulationKey != nil {
+                record.scanCorrection = photo?.effects.correction
                 record.filmGrain = photo?.effects.grain
                 record.filmHalation = photo?.effects.halation
             }

@@ -35,7 +35,7 @@ swiftc -module-cache-path "$test_dir/module-cache" \
 "$test_dir/zone-tests"
 swiftc -module-cache-path "$test_dir/module-cache" \
     LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewPhoto.swift LightMeter/Models/FilmRenderer.swift \
-    -D DEBUG -D FILM_RENDERER_TEST tests/PreviewPhotoTests.swift -o "$test_dir/photo-tests"
+    LightMeter/Models/FrameRecord.swift -D DEBUG -D FILM_RENDERER_TEST tests/PreviewPhotoTests.swift -o "$test_dir/photo-tests"
 "$test_dir/photo-tests" "$test_dir"
 swiftc -module-cache-path "$test_dir/module-cache" \
     LightMeter/Models/ExposureCalculator.swift LightMeter/Models/PreviewAssist.swift \

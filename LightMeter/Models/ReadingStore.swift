@@ -258,3 +258,67 @@ extension ReadingStore {
         try files.removeItem(at: trash)
     }
 }
+
+struct StorageUsage: Sendable {
+    var photoBytes: Int64 = 0
+    var scanBytes: Int64 = 0
+    var cacheBytes: Int64 = 0
+    var otherBytes: Int64 = 0
+    var photoCount = 0
+    var scanCount = 0
+}
+
+extension ReadingStore {
+    /// Logical file sizes inside the readings library, excluding filesystem overhead.
+    func storageUsage() throws -> StorageUsage {
+        try prepare()
+        var usage = StorageUsage()
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
+        func visit(_ folder: URL, record: Bool = false, scan: Bool = false) throws {
+            let entries = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))
+            for url in entries {
+                let info = try url.resourceValues(forKeys: keys)
+                guard info.isSymbolicLink != true else { continue }
+                let name = url.lastPathComponent
+                if info.isDirectory == true {
+                    let isRecord = folder == directory && UUID(uuidString: name) != nil
+                    let isScan = record && name.hasPrefix("scan-") && UUID(uuidString: String(name.dropFirst(5))) != nil
+                    try visit(url, record: isRecord, scan: isScan)
+                    continue
+                }
+                guard info.isRegularFile == true, let size = info.fileSize else { continue }
+                let bytes = Int64(size)
+                switch name {
+                case "photo.jpg" where record:
+                    usage.photoCount += 1
+                    usage.photoBytes += bytes
+                case "scan.jpg" where scan:
+                    usage.scanCount += 1
+                    usage.scanBytes += bytes
+                case "thumb.jpg" where record && files.fileExists(atPath: folder.appendingPathComponent("photo.jpg").path):
+                    usage.cacheBytes += bytes
+                default:
+                    usage.otherBytes += bytes
+                }
+            }
+        }
+        try visit(directory)
+        return usage
+    }
+
+    func clearThumbnailCache() throws {
+        try prepare()
+        for folder in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey]) {
+            guard UUID(uuidString: folder.lastPathComponent) != nil,
+                  try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+            let thumb = folder.appendingPathComponent("thumb.jpg")
+            let original = folder.appendingPathComponent("photo.jpg")
+            // Preserve a potentially unique preview when its source is missing or damaged.
+            guard files.fileExists(atPath: thumb.path), files.fileExists(atPath: original.path),
+                  try thumb.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+                  try original.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+                  autoreleasepool(invoking: { (try? decode(original, reduced: true)) != nil }) else { continue }
+            try files.removeItem(at: thumb)
+        }
+    }
+}

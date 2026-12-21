@@ -39,6 +39,8 @@ actor ReadingStore {
         var updated = record
         updated.hasPhoto = existing.hasPhoto
         updated.simulationKey = existing.simulationKey
+        updated.filmGrain = existing.filmGrain
+        updated.filmHalation = existing.filmHalation
         updated.rollName = existing.rollName
         updated.frameLabel = existing.frameLabel
         try write(updated, to: folder)
@@ -147,6 +149,10 @@ actor ReadingStore {
             }
             record.hasPhoto = photo != nil
             record.simulationKey = photo?.simulationKey
+            if record.simulationKey != nil {
+                record.filmGrain = photo?.effects.grain
+                record.filmHalation = photo?.effects.halation
+            }
             try write(record, to: staging)
             try files.moveItem(at: staging, to: location(record.id))
             return record

@@ -128,15 +128,19 @@ final class CameraManager: NSObject, ObservableObject {
     private struct Simulation: Sendable, Equatable {
         let key: String
         let compensation: Double
+        let effects: FilmEffects
     }
+    nonisolated(unsafe) private var simulationCrop: CGAffineTransform?
     nonisolated private let simulationQueue = DispatchQueue(label: "com.lightmeter.preview.film", qos: .userInitiated)
     nonisolated(unsafe) private var simulation: Simulation?
     nonisolated(unsafe) private var simulationBusy = false
     nonisolated(unsafe) private var simulationGeneration = 0
 
-    func configureSimulation(key: String?, compensation: Double) {
-        let next = key.map { Simulation(key: $0, compensation: compensation) }
+    func configureSimulation(key: String?, compensation: Double, effects: FilmEffects) {
+        let next = key.map { Simulation(key: $0, compensation: compensation, effects: effects) }
+        let crop = viewToSensor()
         let changed = frameLock.withLock {
+            simulationCrop = crop
             guard simulation != next else { return false }
             simulation = next
             simulationGeneration += 1
@@ -146,7 +150,9 @@ final class CameraManager: NSObject, ObservableObject {
     }
 
     private func displaySimulation(_ image: CGImage?, settings: Simulation, generation: Int, timing: FrameTiming) {
+        let crop = viewToSensor()
         let current = frameLock.withLock {
+            simulationCrop = crop
             simulationBusy = false
             return generation == simulationGeneration &&
                 timing.isCurrent(generation: sessionGeneration, now: ProcessInfo.processInfo.systemUptime, maxAge: 0.5)
@@ -873,6 +879,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             return
         }
         let film = simulationBusy ? nil : simulation
+        let filmCrop = simulationCrop
         let filmGeneration = simulationGeneration
         if film != nil { simulationBusy = true }
         let request = spotRequest
@@ -935,7 +942,8 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
                     var source: CGImage?
                     guard VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &source) == noErr,
                           let source else { return nil }
-                    return FilmRenderer.render(source, key: film.key, compensation: film.compensation)
+                    return FilmRenderer.render(source, key: film.key, compensation: film.compensation,
+                                               effects: film.effects.framed(source, crop: filmCrop))
                 }
                 Task { @MainActor [weak self] in
                     self?.displaySimulation(image, settings: film, generation: filmGeneration, timing: timing)

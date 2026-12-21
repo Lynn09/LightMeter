@@ -52,6 +52,32 @@ import CoreGraphics
         let over = try red(.identity, 1, key: key)
         precondition(abs(under[11] - 86) <= 1 && abs(over[11] - 165) <= 1)
         precondition(over.last == 255)
+        let canvas = CGContext(data: nil, width: 256, height: 128, bitsPerComponent: 8, bytesPerRow: 0,
+                               space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                               bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        canvas.setFillColor(gray: 0.5, alpha: 1)
+        canvas.fill(CGRect(x: 0, y: 0, width: 256, height: 128))
+        canvas.setFillColor(gray: 1, alpha: 1)
+        canvas.fill(CGRect(x: 128, y: 0, width: 128, height: 128))
+        let chart = canvas.makeImage()!
+        func row(_ effects: FilmEffects) -> [UInt8] {
+            let frame = FilmRenderer.render(chart, key: key, compensation: 0, effects: effects)!
+            precondition(frame.width == chart.width && frame.height == chart.height)
+            let data = frame.dataProvider!.data! as Data
+            let start = 64 * frame.bytesPerRow
+            return Array(data[start..<(start + 256 * 4)])
+        }
+        let plain = row(FilmEffects())
+        let grain = FilmEffects(grain: true, framePixels: 1800)
+        let textured = row(grain)
+        precondition(textured == row(grain) && textured != plain)
+        precondition(textured != row(FilmEffects(grain: true, longEdgeMM: 70, framePixels: 1800)))
+        precondition(textured.prefix(512).min()! < plain[0] && textured[512...] == plain[512...])
+        let halo = row(FilmEffects(halation: true, framePixels: 1800))
+        precondition(halo[0] == plain[0] && halo[508] > plain[508] && halo[508] > halo[509])
+        precondition(halo[480] > row(FilmEffects(halation: true, longEdgeMM: 70, framePixels: 1800))[480])
+        let both = FilmEffects(grain: true, halation: true, framePixels: 1800)
+        precondition(row(both) == row(both) && row(both) != textured && row(both) != halo)
         #endif
         print("PreviewPhotoTests passed")
     }

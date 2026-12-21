@@ -39,6 +39,7 @@ struct CameraPreviewView: View {
     var frozen: (frame: ZoneFrame, image: CGImage)?
     var assistMode: PreviewAssist.Mode = .off
     var simulationKey: String? = nil
+    var effects = FilmEffects()
 
     // MARK: - Body
 
@@ -69,7 +70,7 @@ struct CameraPreviewView: View {
                 }
                 if let frozen {
                     FrozenPreview(frame: frozen.frame, image: frozen.image, mode: assistMode,
-                                  compensation: previewCompensation, simulationKey: simulationKey)
+                                  compensation: previewCompensation, simulationKey: simulationKey, effects: effects)
                         .id(ObjectIdentifier(frozen.frame))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -312,7 +313,9 @@ private struct FrozenPreview: View {
     let mode: PreviewAssist.Mode
     let compensation: Double
     let simulationKey: String?
+    let effects: FilmEffects
     private struct Rendering: Equatable {
+        let effects: FilmEffects
         let mode: PreviewAssist.Mode
         let compensation: Double
         let key: String?
@@ -320,7 +323,7 @@ private struct FrozenPreview: View {
     @State private var rendered: (settings: Rendering, simulation: CGImage?, overlay: CGImage?)?
 
     var body: some View {
-        let request = Rendering(mode: mode, compensation: compensation, key: simulationKey)
+        let request = Rendering(effects: effects, mode: mode, compensation: compensation, key: simulationKey)
         GeometryReader { proxy in
             Color.black
             if rendered?.settings == request, let simulation = rendered?.simulation {
@@ -341,7 +344,8 @@ private struct FrozenPreview: View {
             }
             let result = await Task.detached(priority: .userInitiated) { [frame, image] in
                 let film = request.key.flatMap {
-                    FilmRenderer.render(image, key: $0, compensation: request.compensation)
+                    FilmRenderer.render(image, key: $0, compensation: request.compensation,
+                                        effects: request.effects.framed(image, crop: frame.viewToSensor))
                 }
                 let settings = PreviewAssist(mode: request.mode, compensation: request.compensation)
                 return (film, request.mode == .off ? nil : frame.overlay(settings))

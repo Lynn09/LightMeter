@@ -39,6 +39,14 @@ import CoreGraphics
                                              compensation: ev, simulationKey: key).render()
                 precondition(bytes(preview) == bytes(photo))
                 results.insert(bytes(photo))
+                let crop = CGAffineTransform(a: 0, b: -1, c: 0.5, d: 0, tx: 0.25, ty: 1)
+                let effects = FilmEffects(grain: true, halation: true)
+                let frozen = FilmRenderer.render(source, key: key, compensation: ev,
+                                                 effects: effects.framed(source, crop: crop))!
+                let expected = try PreviewPhoto(source: frozen, viewToSensor: crop, compensation: 0).render()
+                let saved = try PreviewPhoto(source: source, viewToSensor: crop, compensation: ev,
+                                             simulationKey: key, effects: effects).render()
+                precondition(bytes(saved) == bytes(expected), "Spatial effects must precede crop and rotation")
             }
         }
         precondition(results.count == installed.count * 3)

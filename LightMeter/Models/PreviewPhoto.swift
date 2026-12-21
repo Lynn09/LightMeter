@@ -7,6 +7,7 @@ struct PreviewPhoto: Sendable {
     let viewToSensor: CGAffineTransform
     let compensation: Double
     var simulationKey: String? = nil
+    var effects = FilmEffects()
 
     func render() throws -> CGImage {
         let w = CGFloat(source.width), h = CGFloat(source.height)
@@ -28,11 +29,23 @@ struct PreviewPhoto: Sendable {
         canvas.concatenate(m.inverted())
         canvas.translateBy(x: 0, y: 1)
         canvas.scaleBy(x: 1, y: -1)
-        canvas.draw(source, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        // Spatial effects need pixels outside the crop and a common sensor-space noise origin.
+        let spatial = effects.grain || effects.halation
+        let input: CGImage
+        if let simulationKey, spatial {
+            guard let rendered = FilmRenderer.render(source, key: simulationKey, compensation: compensation,
+                                                     effects: effects.framed(source, crop: m))
+            else { throw CocoaError(.fileWriteUnknown) }
+            input = rendered
+        } else {
+            input = source
+        }
+        canvas.draw(input, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         canvas.restoreGState()
         if let simulationKey {
-            guard let crop = canvas.makeImage(),
-                  let rendered = FilmRenderer.render(crop, key: simulationKey, compensation: compensation)
+            guard let crop = canvas.makeImage() else { throw CocoaError(.fileWriteUnknown) }
+            if spatial { return crop }
+            guard let rendered = FilmRenderer.render(crop, key: simulationKey, compensation: compensation)
             else { throw CocoaError(.fileWriteUnknown) }
             return rendered
         }

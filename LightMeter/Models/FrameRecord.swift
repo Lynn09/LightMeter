@@ -25,6 +25,8 @@ struct FrameRecord: Codable, Identifiable, Sendable {
     var presentationTime: Double?
     var sessionGeneration: Int?
     var simulationKey: String?
+    var filmGrain: Bool?
+    var filmHalation: Bool?
     var filmGate: String?
     var finderZoom: Double?
     var sensorTransform: [Double]?

@@ -1,13 +1,29 @@
 import CoreImage
 import Foundation
 
+struct FilmEffects: Equatable, Sendable {
+    var grain = false
+    var halation = false
+    var longEdgeMM: Double = 36
+    var framePixels: Double = 0
+
+    func framed(_ image: CGImage, crop: CGAffineTransform?) -> Self {
+        guard let crop else { return self }
+        var result = self
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        result.framePixels = max(hypot(crop.a * w, crop.b * h), hypot(crop.c * w, crop.d * h)).rounded()
+        return result
+    }
+}
+
 /// Local research only. A process keeps the same validated cubes for preview and export.
 enum FilmRenderer {
     static func available(_ key: String) -> Bool {
         cube(key) != nil
     }
 
-    static func render(_ source: CGImage, key: String, compensation: Double) -> CGImage? {
+    static func render(_ source: CGImage, key: String, compensation: Double,
+                       effects: FilmEffects = FilmEffects()) -> CGImage? {
         #if DEBUG
         guard let data = cube(key), compensation.isFinite else { return nil }
         var image = CIImage(cgImage: source)
@@ -17,9 +33,20 @@ enum FilmRenderer {
                 .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: compensation])
                 .applyingFilter("CILinearToSRGBToneCurve")
         }
+        let exposed = image
         image = image.applyingFilter("CIColorCube", parameters: [
             "inputCubeDimension": dimension, "inputCubeData": data
         ])
+        let pixels = effects.framePixels > 0 ? effects.framePixels : max(image.extent.width, image.extent.height)
+        let density = pixels / effects.longEdgeMM
+        guard density.isFinite, density > 0 else { return nil }
+        // Artistic scales at the film plane, not measurements of individual emulsions.
+        if effects.halation {
+            image = addHalation(to: image, exposed: exposed, radius: min(64, max(1, density * 0.18)))
+        }
+        if effects.grain {
+            image = addGrain(to: image, size: density * 0.04)
+        }
         return context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: space)
         #else
         return nil
@@ -35,6 +62,54 @@ enum FilmRenderer {
     }
 
     #if DEBUG
+    // A fixed monochrome noise tile keeps live, frozen and saved frames in phase.
+    private static let noise: CIImage = {
+        let side = 512
+        var state: UInt32 = 0x9E3779B9
+        var bytes = Data(capacity: side * side)
+        for _ in 0..<(side * side) {
+            state ^= state << 13
+            state ^= state >> 17
+            state ^= state << 5
+            bytes.append(UInt8(truncatingIfNeeded: state))
+        }
+        return CIImage(bitmapData: bytes, bytesPerRow: side, size: CGSize(width: side, height: side),
+                       format: .R8, colorSpace: nil)
+            .applyingFilter("CIAffineTile")
+    }()
+
+    private static func addGrain(to image: CIImage, size: Double) -> CIImage {
+        // Overlay preserves the black and white points while texturing midtones.
+        // Below one pixel, attenuate unresolved grains instead of aliasing the tile.
+        let scale = min(8, max(1, size))
+        let amplitude = 0.10 * min(1, size)
+        let bias = (1 - amplitude) / 2
+        let channel = CIVector(x: amplitude, y: 0, z: 0, w: 0)
+        let texture = noise.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            .cropped(to: image.extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": channel, "inputGVector": channel, "inputBVector": channel,
+                "inputBiasVector": CIVector(x: bias, y: bias, z: bias, w: 0)
+            ])
+        return texture.applyingFilter("CIOverlayBlendMode", parameters: [kCIInputBackgroundImageKey: image])
+    }
+
+    private static func addHalation(to image: CIImage, exposed: CIImage, radius: Double) -> CIImage {
+        // Threshold before the LUT compresses highlights, then diffuse a warm glow.
+        let luma = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        let glow = exposed.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": luma, "inputGVector": luma, "inputBVector": luma,
+            "inputBiasVector": CIVector(x: -0.8, y: -0.8, z: -0.8, w: 0)
+        ]).applyingFilter("CIColorClamp", parameters: [
+            "inputMaxComponents": CIVector(x: 0.2, y: 0.2, z: 0.2, w: 1)
+        ]).clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: image.extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputGVector": CIVector(x: 0, y: 0.25, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: 0.08, w: 0)
+            ])
+        return glow.applyingFilter("CIScreenBlendMode", parameters: [kCIInputBackgroundImageKey: image])
+    }
+
     private static let dimension = 33
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
     private static let context = CIContext(options: [.workingColorSpace: space, .cacheIntermediates: false])

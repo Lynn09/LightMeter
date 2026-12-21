@@ -39,6 +39,11 @@ struct MainMeteringView: View {
         }
     }
     @AppStorage("meter.simulationEnabled") private var simulationEnabled = true
+    @AppStorage("meter.filmGrain") private var filmGrain = false
+    @AppStorage("meter.filmHalation") private var filmHalation = false
+    private var filmEffects: FilmEffects {
+        FilmEffects(grain: filmGrain, halation: filmHalation, longEdgeMM: finder?.gate.dimensions.width ?? 36)
+    }
     @State private var localProfiles: Set<String> = []
     private var simulationKey: String? {
         guard isMeteringMode, simulationEnabled, let key = viewModel.selectedFilm.simulationProfile,
@@ -140,7 +145,7 @@ struct MainMeteringView: View {
                     previewCompensation: viewModel.previewCompensation,
                     assistDisplay: cameraManager.assistDisplay,
                     frozen: showingFrozen ? frozen : nil, assistMode: assistMode,
-                    simulationKey: simulationKey
+                    simulationKey: simulationKey, effects: filmEffects
                 )
                 .frame(maxHeight: .infinity)
                 .overlay {
@@ -162,6 +167,7 @@ struct MainMeteringView: View {
             .task(id: scenePhase) {
                 if scenePhase == .active { await loadProfiles() }
             }
+            .onChange(of: filmEffects) { _ in updateAssist() }
             .onChange(of: simulationKey) { _ in updateAssist() }
             .onChange(of: assistMode) { _ in updateAssist() }
             .onChange(of: viewModel.previewCompensation) { _ in updateAssist() }
@@ -463,7 +469,7 @@ struct MainMeteringView: View {
 
     private func updateAssist() {
         cameraManager.configureSimulation(key: showingFrozen ? nil : simulationKey,
-                                          compensation: viewModel.previewCompensation)
+                                          compensation: viewModel.previewCompensation, effects: filmEffects)
         cameraManager.configureAssist(mode: isMeteringMode && !showingFrozen ? assistMode : .off,
                                       compensation: viewModel.previewCompensation)
     }
@@ -780,6 +786,12 @@ struct MainMeteringView: View {
                     #if DEBUG
                     if let key = viewModel.selectedFilm.simulationProfile, localProfiles.contains(key) {
                         Toggle("胶片模拟", isOn: $simulationEnabled)
+                        if simulationEnabled {
+                            Toggle("胶片颗粒", isOn: $filmGrain)
+                            Toggle("高光光晕", isOn: $filmHalation)
+                            Text("效果随画幅变化，未选画幅时按 135 模拟。只影响预览和新照片。")
+                                .font(.caption).foregroundStyle(MeterStyle.secondary)
+                        }
                         if key == "kodak_ektachrome_100" {
                             Text("近似 Ektachrome 100，未核实乳剂版本。").font(.caption)
                         }
@@ -869,7 +881,8 @@ struct MainMeteringView: View {
             id: previous ?? UUID()) else { return }
         let photo = still.map {
             PreviewPhoto(source: $0.image, viewToSensor: $0.frame.viewToSensor,
-                         compensation: viewModel.previewCompensation, simulationKey: simulationKey)
+                         compensation: viewModel.previewCompensation, simulationKey: simulationKey,
+                         effects: filmEffects)
         }
         record.filmGate = finder?.gate.rawValue
         record.finderZoom = finder == nil ? nil : cameraManager.finderZoom

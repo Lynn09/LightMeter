@@ -94,7 +94,7 @@ struct MeteringPoint: Identifiable, Equatable, Hashable {
 
     /// 测光点曝光值标识
     var exposureValueLabel: String {
-        String(format: "EV100 %.1f", ev)
+        String(format: "EV100 %.1f", locale: .current, ev)
     }
 
 
@@ -207,7 +207,7 @@ extension MeteringPoint {
                     Text("Zone \(point.zoneLabel)")
                         .font(.caption)
 
-                    Text(String(format: "EV %.1f", point.ev))
+                    Text(String(format: "EV %.1f", locale: .current, point.ev))
                         .font(.caption2)
                         .foregroundColor(.secondary)
                 }
@@ -228,7 +228,7 @@ extension MeteringPoint {
                     Text("Zone \(label)")
                         .font(.system(.body, design: .monospaced))
                         .frame(width: 50, alignment: .leading)
-                    Text(String(format: "%.2f%%", ratio * 100))
+                    Text(String(format: "%.2f%%", locale: .current, ratio * 100))
                         .font(.system(.body, design: .monospaced))
                         .foregroundColor(.secondary)
                 }

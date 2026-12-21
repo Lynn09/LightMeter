@@ -8,6 +8,8 @@ enum ExposureStrategy: String, CaseIterable {
     case balanced = "平衡"
     case highlights = "保护高光"
     case shadows = "保留暗部"
+
+    var displayName: String { NSLocalizedString(rawValue, comment: "") }
 }
 
 @MainActor
@@ -301,17 +303,17 @@ class MeteringViewModel: ObservableObject {
         guard currentExposure.ev.isFinite else { return nil }
         let ev = selectedPoint?.ev ?? currentExposure.ev
         let settings = self.settings(ev: ev, adjustment: currentExposure.adjustment)
-        if settings.shutterSpeed < shutters[0] { return "超出快门范围" }
-        if settings.shutterSpeed > 30 { return "请使用 B 门" }
+        if settings.shutterSpeed < shutters[0] { return String(localized: "超出快门范围") }
+        if settings.shutterSpeed > 30 { return String(localized: "请使用 B 门") }
         if let actual = ExposureCalculator.ev100(aperture: settings.aperture, duration: settings.shutterSpeed, iso: Double(effectiveISO)),
-           abs(actual - ev + currentExposure.adjustment) > 0.56 { return "超出光圈范围" }
+           abs(actual - ev + currentExposure.adjustment) > 0.56 { return String(localized: "超出光圈范围") }
         let risks = meteringPoints.map { filmCalibration.risk(relativeEV: $0.ev - ev + currentExposure.adjustment) }
         let high = risks.contains(.highlight)
         let low = risks.contains(.shadow)
-        if high && low { return "高光和暗部超出参考范围" }
-        if high { return "高光超出参考范围" }
-        if low { return "暗部超出参考范围" }
-        if meteringPoints.contains(where: { $0.isClipped }) { return "预览有亮暗截断 · 分区读数为估算" }
+        if high && low { return String(localized: "高光和暗部超出参考范围") }
+        if high { return String(localized: "高光超出参考范围") }
+        if low { return String(localized: "暗部超出参考范围") }
+        if meteringPoints.contains(where: { $0.isClipped }) { return String(localized: "预览有亮暗截断 · 分区读数为估算") }
         return nil
     }
 

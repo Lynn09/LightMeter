@@ -8,6 +8,8 @@ struct PreviewAssist: Equatable, Sendable {
         case off = "关闭"
         case warnings = "高光斑马纹与暗部"
         case falseColor = "假色分区"
+
+        var displayName: String { NSLocalizedString(rawValue, comment: "") }
     }
 
     // RGBA, from deepest shadows to brightest highlights.

@@ -47,6 +47,8 @@
 		27BF0000000000000000000A /* ZoneMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000A /* ZoneMeteringReading.swift */; };
 		27BF0000000000000000000C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 27AF0000000000000000000C; };
 		27BF00000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000006; };
+		C80000000000000000000001 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C80000000000000000000000 /* Localizable.strings */; };
+		C81000000000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C81000000000000000000000 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -92,6 +94,10 @@
 		27AF0000000000000000000A /* ZoneMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoneMeteringReading.swift; sourceTree = "<group>"; };
 		27AF0000000000000000000C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		27AF00000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C80000000000000000000002 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		C80000000000000000000003 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		C81000000000000000000002 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		C81000000000000000000003 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -161,6 +167,8 @@
 				27AF0000000000000000000C /* PrivacyInfo.xcprivacy */,
 				27AF00000000000000000006 /* Assets.xcassets */,
 				538367AB8E6535F926279438 /* Info.plist */,
+				C81000000000000000000000 /* InfoPlist.strings */,
+				C80000000000000000000000 /* Localizable.strings */,
 				4F4BAB4CD2C382B32711F111 /* LightMeterApp.swift */,
 				1B65D6C48C8825659A6F6CC1 /* Managers */,
 				B10D1E67129FF2B975463907 /* Models */,
@@ -230,6 +238,7 @@
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				"zh-Hans",
 				Base,
 				en,
 			);
@@ -246,7 +255,7 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		27CF00000000000000000006 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (27BF0000000000000000000C /* PrivacyInfo.xcprivacy in Resources */, 27BF00000000000000000006 /* Assets.xcassets in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
+		27CF00000000000000000006 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (27BF0000000000000000000C /* PrivacyInfo.xcprivacy in Resources */, C81000000000000000000001 /* InfoPlist.strings in Resources */, C80000000000000000000001 /* Localizable.strings in Resources */, 27BF00000000000000000006 /* Assets.xcassets in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -296,6 +305,11 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		C80000000000000000000000 /* Localizable.strings */ = {isa = PBXVariantGroup; children = (C80000000000000000000002, C80000000000000000000003,); name = Localizable.strings; sourceTree = "<group>"; };
+		C81000000000000000000000 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = (C81000000000000000000002, C81000000000000000000003,); name = InfoPlist.strings; sourceTree = "<group>"; };
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		09313B7806A8F306622A8851 /* Release */ = {

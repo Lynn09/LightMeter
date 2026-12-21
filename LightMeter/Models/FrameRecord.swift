@@ -8,7 +8,7 @@ struct ScanCorrection: Codable, Equatable, Sendable {
     var saturation = 0
 
     var summary: String {
-        String(format: "冷暖 %+.0f · 色调 %+.0f · 饱和度 %+.0f", Double(warmth), Double(tint), Double(saturation))
+        String(format: NSLocalizedString("冷暖 %+.0f · 色调 %+.0f · 饱和度 %+.0f", comment: ""), locale: .current, Double(warmth), Double(tint), Double(saturation))
     }
 }
 

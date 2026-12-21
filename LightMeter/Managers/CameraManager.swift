@@ -31,7 +31,7 @@ final class CameraManager: NSObject, ObservableObject {
     @Published private(set) var error: CameraError?
 
     @Published private(set) var rangefinder = RangefinderReading()
-    @Published private(set) var rangefinderStatus = "正在连接 LiDAR"
+    @Published private(set) var rangefinderStatus = String(localized: "正在连接 LiDAR")
     @Published private(set) var supportsLiDAR = false
     @Published private(set) var hasVideoFrames = false
     @Published private(set) var isPreviewing = false
@@ -70,8 +70,8 @@ final class CameraManager: NSObject, ObservableObject {
             previewRevision += 1
         case .showFailure:
             error = .configurationFailed(hasVideoFrames
-                ? "已收到相机画面，但预览连接失败，请点击重试。"
-                : "相机启动超时，尚未收到视频画面，请点击重试。")
+                ? String(localized: "已收到相机画面，但预览连接失败，请点击重试。")
+                : String(localized: "相机启动超时，尚未收到视频画面，请点击重试。"))
         }
     }
 
@@ -205,7 +205,7 @@ final class CameraManager: NSObject, ObservableObject {
               zoneFrame.timing.isCurrent(generation: frameLock.withLock { sessionGeneration },
                                          now: ProcessInfo.processInfo.systemUptime, maxAge: 0.5),
               let image = zoneFrame.snapshot() else {
-            meteringMessage = "分区测光尚未稳定，请稍后重试。"
+            meteringMessage = String(localized: "分区测光尚未稳定，请稍后重试。")
             return nil
         }
         meteringMessage = nil
@@ -276,7 +276,7 @@ final class CameraManager: NSObject, ObservableObject {
         super.init()
 
         if AVCaptureDevice.default(.builtInLiDARDepthCamera, for: .video, position: .back) == nil {
-            rangefinderStatus = "此设备不支持 LiDAR 测距"
+            rangefinderStatus = String(localized: "此设备不支持 LiDAR 测距")
         }
 
         // 检查当前权限状态
@@ -323,8 +323,8 @@ final class CameraManager: NSObject, ObservableObject {
     nonisolated private static func describe(_ device: AVCaptureDevice) -> FinderLens {
         let format = device.activeFormat
         let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-        let name = device.deviceType == .builtInTelephotoCamera ? "长焦" :
-            device.deviceType == .builtInUltraWideCamera ? "超广角" : "广角"
+        let name = device.deviceType == .builtInTelephotoCamera ? String(localized: "长焦") :
+            device.deviceType == .builtInUltraWideCamera ? String(localized: "超广角") : String(localized: "广角")
         return FinderLens(id: device.uniqueID, name: name, width: Int(size.width), height: Int(size.height),
                           horizontalFOV: Double(format.videoFieldOfView), maxZoom: Double(device.maxAvailableVideoZoomFactor))
     }
@@ -492,7 +492,7 @@ final class CameraManager: NSObject, ObservableObject {
                     Task { @MainActor in
                         self.supportsLiDAR = false
                         self.acceptsDepthReadings = false
-                        self.rangefinderStatus = "LiDAR 暂不可用，已恢复普通相机"
+                        self.rangefinderStatus = String(localized: "LiDAR 暂不可用，已恢复普通相机")
                     }
                     return
                 } catch {
@@ -504,8 +504,8 @@ final class CameraManager: NSObject, ObservableObject {
                 Task { @MainActor in
                     self.error = .configurationFailed(error.localizedDescription)
                     self.rangefinder.reset()
-                    if self.rangefinderStatus != "此设备不支持 LiDAR 测距" {
-                        self.rangefinderStatus = "LiDAR 测距暂不可用"
+                    if AVCaptureDevice.default(.builtInLiDARDepthCamera, for: .video, position: .back) != nil {
+                        self.rangefinderStatus = String(localized: "LiDAR 测距暂不可用")
                     }
                 }
             }
@@ -542,7 +542,7 @@ final class CameraManager: NSObject, ObservableObject {
                         self.supportsLiDAR = false
                         self.acceptsDepthReadings = false
                         self.rangefinder.reset()
-                        self.rangefinderStatus = "LiDAR 暂不可用，已恢复普通相机"
+                        self.rangefinderStatus = String(localized: "LiDAR 暂不可用，已恢复普通相机")
                     }
                     self.checkStartupFrames(token: token)
                 } catch {
@@ -556,7 +556,7 @@ final class CameraManager: NSObject, ObservableObject {
             case .showFailure:
                 Task { @MainActor in
                     self.rangefinder.reset()
-                    self.error = .configurationFailed("相机未输出画面，请关闭占用相机的应用后重试。")
+                    self.error = .configurationFailed(String(localized: "相机未输出画面，请关闭占用相机的应用后重试。"))
                 }
             }
         }
@@ -685,12 +685,12 @@ final class CameraManager: NSObject, ObservableObject {
     nonisolated private func addDepthDataOutputIfSupported() {
         guard videoDeviceInput?.device.deviceType == .builtInLiDARDepthCamera,
               videoDeviceInput?.device.activeDepthDataFormat != nil else {
-            Task { @MainActor in self.rangefinderStatus = "此设备不支持 LiDAR 测距" }
+            Task { @MainActor in self.rangefinderStatus = String(localized: "此设备不支持 LiDAR 测距") }
             return
         }
         let output = AVCaptureDepthDataOutput()
         guard session.canAddOutput(output) else {
-            Task { @MainActor in self.rangefinderStatus = "LiDAR 测距暂不可用" }
+            Task { @MainActor in self.rangefinderStatus = String(localized: "LiDAR 测距暂不可用") }
             return
         }
         // Avoid filling holes with inferred depth at subject boundaries.
@@ -710,7 +710,7 @@ final class CameraManager: NSObject, ObservableObject {
         depthDataOutput = output
         Task { @MainActor in
             self.supportsLiDAR = true
-            self.rangefinderStatus = "对准主体测距"
+            self.rangefinderStatus = String(localized: "对准主体测距")
         }
     }
 
@@ -728,7 +728,7 @@ final class CameraManager: NSObject, ObservableObject {
     func captureComposition() async -> (frame: ZoneFrame, image: CGImage)? {
         guard !isMetering else { return nil }
         guard isRunning, hasVideoFrames, let crop = viewToSensor() else {
-            meteringMessage = "相机尚未就绪，请稍后重试。"
+            meteringMessage = String(localized: "相机尚未就绪，请稍后重试。")
             return nil
         }
         isMetering = true
@@ -766,7 +766,7 @@ final class CameraManager: NSObject, ObservableObject {
             let frame = ZoneFrame(reading: reading, buffer: sample.buffer, viewToSensor: crop, timing: sample.timing)
             if let image = frame.snapshot() { return (frame, image) }
         }
-        meteringMessage = "未能定格构图，测光点已保留，请重试。"
+        meteringMessage = String(localized: "未能定格构图，测光点已保留，请重试。")
         return nil
     }
 
@@ -780,7 +780,7 @@ final class CameraManager: NSObject, ObservableObject {
               result.frame.timing.isCurrent(generation: frameLock.withLock { sessionGeneration },
                                             now: ProcessInfo.processInfo.systemUptime, maxAge: 0.3),
               let image = result.frame.snapshot() else {
-            meteringMessage = "无法定格测光画面，请重试。"
+            meteringMessage = String(localized: "无法定格测光画面，请重试。")
             return nil
         }
         return (result.reading, result.frame, image)
@@ -790,12 +790,12 @@ final class CameraManager: NSObject, ObservableObject {
         guard !isMetering else { return nil }
         guard isRunning, hasVideoFrames, let layer = registeredPreviewLayer, let crop = viewToSensor(),
               layer.bounds.width > 0, layer.bounds.height > 0 else {
-            meteringMessage = "相机尚未就绪，请稍后再测光。"
+            meteringMessage = String(localized: "相机尚未就绪，请稍后再测光。")
             return nil
         }
         let devicePoint = normalizedPreviewPoint.applying(crop)
         guard (0...1).contains(devicePoint.x), (0...1).contains(devicePoint.y) else {
-            meteringMessage = "测光位置不在取景范围内。"
+            meteringMessage = String(localized: "测光位置不在取景范围内。")
             return nil
         }
         isMetering = true
@@ -822,7 +822,7 @@ final class CameraManager: NSObject, ObservableObject {
                     do {
                         guard device.isExposurePointOfInterestSupported,
                               device.isExposureModeSupported(.continuousAutoExposure) else {
-                            throw CameraError.configurationFailed("此相机不支持位置测光。")
+                            throw CameraError.configurationFailed(String(localized: "此相机不支持位置测光。"))
                         }
                         try device.lockForConfiguration()
                         device.exposurePointOfInterest = devicePoint
@@ -843,7 +843,7 @@ final class CameraManager: NSObject, ObservableObject {
                 guard generation == measurementGeneration, isRunning else { return nil }
                 guard registeredPreviewLayer === layer, viewToSensor() == crop,
                       frameLock.withLock({ sessionGeneration == sessionID }) else {
-                    meteringMessage = "取景范围已变化，请重新测光。"
+                    meteringMessage = String(localized: "取景范围已变化，请重新测光。")
                     return nil
                 }
                 guard let sample = frameLock.withLock({ spotSample }),
@@ -868,7 +868,7 @@ final class CameraManager: NSObject, ObservableObject {
                 try await Task.sleep(nanoseconds: 40_000_000)
             }
             guard generation == measurementGeneration else { return nil }
-            meteringMessage = "光线尚未稳定或超出相机测光范围，请对准主体后重试。"
+            meteringMessage = String(localized: "光线尚未稳定或超出相机测光范围，请对准主体后重试。")
         } catch is CancellationError {
             return nil
         } catch {
@@ -936,8 +936,8 @@ final class CameraManager: NSObject, ObservableObject {
         let zoom = min(videoDevice.maxAvailableVideoZoomFactor, max(videoDevice.minAvailableVideoZoomFactor, target))
         videoDevice.videoZoomFactor = zoom
         if let request {
-            let status = target < zoom ? "视角不足 · 试更长焦距" :
-                target > zoom ? "变焦不足 · 试更短焦距" : lens.name + String(format: " %.2f×", zoom)
+            let status = target < zoom ? String(localized: "视角不足 · 试更长焦距") :
+                target > zoom ? String(localized: "变焦不足 · 试更短焦距") : lens.name + String(format: " %.2f×", locale: .current, zoom)
             Task { @MainActor in
                 guard self.finder == request else { return }
                 self.finderZoom = zoom
@@ -998,7 +998,7 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             guard let camera = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device else { return .init() }
             let lens = Self.describe(camera)
             return .init(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer),
-                         lens: camera.deviceType == .builtInLiDARDepthCamera ? "广角 + LiDAR" : lens.name,
+                         lens: camera.deviceType == .builtInLiDARDepthCamera ? String(localized: "广角 + LiDAR") : lens.name,
                          fov: lens.horizontalFOV, zoom: camera.videoZoomFactor)
         }
         #endif
@@ -1134,15 +1134,15 @@ enum CameraError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .permissionDenied:
-            return "相机权限被拒绝。请在设置中允许访问相机。"
+            return String(localized: "相机权限被拒绝。请在设置中允许访问相机。")
         case .deviceNotFound:
-            return "无法找到相机设备。"
+            return String(localized: "无法找到相机设备。")
         case .cannotAddInput:
-            return "无法添加相机输入。"
+            return String(localized: "无法添加相机输入。")
         case .cannotAddOutput:
-            return "无法添加视频输出。"
+            return String(localized: "无法添加视频输出。")
         case .configurationFailed(let message):
-            return "相机配置失败: \(message)"
+            return String(localized: "相机配置失败: \(message)")
         }
     }
 }

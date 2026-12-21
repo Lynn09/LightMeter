@@ -117,19 +117,19 @@ struct ExposureCalculator {
     static func formatAperture(_ aperture: Double) -> String {
         guard aperture.isFinite, aperture > 0 else { return "—" }
         let value = nearestStandardAperture(aperture)
-        return value == floor(value) ? String(format: "f/%.0f", value) : String(format: "f/%.1f", value)
+        return value == floor(value) ? String(format: "f/%.0f", locale: .current, value) : String(format: "f/%.1f", locale: .current, value)
     }
     static func formatShutterSpeed(_ speed: Double) -> String {
         guard speed.isFinite, speed > 0 else { return "—" }
         // Do not silently turn a required bulb exposure into 30 seconds.
         let value = (speed < standardShutterSpeeds[0] || speed > 30) ? speed : nearestStandardShutter(speed)
-        if value >= 1 { return String(format: value == floor(value) ? "%.0fs" : "%.1fs", value) }
+        if value >= 1 { return String(format: value == floor(value) ? "%.0fs" : "%.1fs", locale: .current, value) }
         let denominator = 1 / value
-        if denominator < 3 { return String(format: "%.2gs", value) }
-        return String(format: "1/%.0fs", denominator)
+        if denominator < 3 { return String(format: "%.2gs", locale: .current, value) }
+        return String(format: "1/%.0fs", locale: .current, denominator)
     }
     static func formatISO(_ iso: Int) -> String { "ISO \(iso)" }
-    static func formatEV(_ ev: Double) -> String { ev.isFinite ? String(format: "EV100 %.1f", ev) : "EV100 —" }
+    static func formatEV(_ ev: Double) -> String { ev.isFinite ? String(format: "EV100 %.1f", locale: .current, ev) : "EV100 —" }
     static func nearestShutterSpeed(_ speed: Double) -> (fraction: String, decimal: Double) {
         let nearest = nearestStandardShutter(speed)
         return (formatShutterSpeed(nearest).replacingOccurrences(of: "s", with: ""), nearest)

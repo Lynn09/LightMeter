@@ -468,7 +468,12 @@ struct MainMeteringView: View {
             }
         }
         .sheet(isPresented: $showSettings) { settings }
-        .onReceive(distanceClock) { _ in cameraManager.expireDistance() }
+        .onReceive(distanceClock) { _ in
+            cameraManager.expireDistance()
+            #if DEBUG
+            cameraManager.diagnostics.tick(camera: cameraManager, model: viewModel, history: history)
+            #endif
+        }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
                 Task {
@@ -875,6 +880,13 @@ struct MainMeteringView: View {
                 }
                 .meterSection()
                 Section("关于 LightMeter") {
+                    #if DEBUG
+                    NavigationLink {
+                        DiagnosticsView(session: cameraManager.diagnostics)
+                    } label: {
+                        Label("相机诊断", systemImage: "waveform.path.ecg")
+                    }
+                    #endif
                     NavigationLink("隐私与测试反馈") { FeedbackView() }
                 }
                 .meterSection()

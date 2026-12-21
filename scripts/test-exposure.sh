@@ -49,3 +49,6 @@ swiftc -module-cache-path "$test_dir/module-cache" \
 swiftc -module-cache-path "$test_dir/module-cache" \
     LightMeter/Models/FrameGeometry.swift tests/FrameGeometryTests.swift -o "$test_dir/geometry-tests"
 "$test_dir/geometry-tests"
+swiftc -D DEBUG -module-cache-path "$test_dir/module-cache" \
+    LightMeter/Models/CameraMetrics.swift tests/CameraMetricsTests.swift -o "$test_dir/metrics-tests"
+"$test_dir/metrics-tests"

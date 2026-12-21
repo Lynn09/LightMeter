@@ -165,6 +165,11 @@ final class CameraManager: NSObject, ObservableObject {
         assistDisplay.simulation = (image, transform, settings.key, settings.compensation)
     }
 
+    #if DEBUG
+    nonisolated let metrics = CameraMetrics()
+    let diagnostics = DiagnosticSession()
+    var diagnosticCrop: CGAffineTransform? { viewToSensor() }
+    #endif
     let assistDisplay = PreviewAssistDisplay()
     nonisolated private let assistQueue = DispatchQueue(label: "com.lightmeter.preview.assist")
     nonisolated(unsafe) private var assist: PreviewAssist?
@@ -988,6 +993,15 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
             nextAssistTime = now + 0.1
         }
         frameLock.unlock()
+        #if DEBUG
+        metrics.frame(at: now, generation: sessionID) {
+            guard let camera = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device else { return .init() }
+            let lens = Self.describe(camera)
+            return .init(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer),
+                         lens: camera.deviceType == .builtInLiDARDepthCamera ? "广角 + LiDAR" : lens.name,
+                         fov: lens.horizontalFOV, zoom: camera.videoZoomFactor)
+        }
+        #endif
         guard film != nil || request != nil || shouldAnalyze || isFirstFrame else { return }
         let timing = FrameTiming(presentationTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds,
                                  deliveredAt: now, sessionGeneration: sessionID)
@@ -1030,6 +1044,9 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         if let film {
             simulationQueue.async(execute: DispatchWorkItem { [weak self] in
+                #if DEBUG
+                let started = ProcessInfo.processInfo.systemUptime
+                #endif
                 let image: CGImage? = autoreleasepool {
                     var source: CGImage?
                     guard VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &source) == noErr,
@@ -1038,6 +1055,12 @@ extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
                                                effects: film.effects.framed(source, crop: filmCrop))
                 }
                 Task { @MainActor [weak self] in
+                    #if DEBUG
+                    if image != nil {
+                        let now = ProcessInfo.processInfo.systemUptime
+                        self?.metrics.rendered(at: now, generation: sessionID, ms: (now - started) * 1000)
+                    }
+                    #endif
                     self?.displaySimulation(image, settings: film, generation: filmGeneration, timing: timing)
                 }
             })

@@ -19,6 +19,7 @@
 		6B697BA7CABA9BBD44771C56 /* MeteringPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44659025A2122CFFF06FC7C /* MeteringPoint.swift */; };
 		C8F505A44B5D303E05ADB9C4 /* ExposureCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */; };
 		CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 160944A873C68C8AB79474C6 /* FilmSelectorView.swift */; };
+		27BF000000000000000000F7 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F7 /* DiagnosticsView.swift */; };
 		27BF000000000000000000F5 /* StorageUsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F5 /* StorageUsageView.swift */; };
 		27BF000000000000000000F4 /* FilmMarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F4 /* FilmMarkView.swift */; };
 		27BF000000000000000000F3 /* ScanComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F3 /* ScanComparisonView.swift */; };
@@ -36,6 +37,7 @@
 		27BF00000000000000000004 /* CameraStartupRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000004 /* CameraStartupRecovery.swift */; };
 		27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000005 /* CameraMeteringReading.swift */; };
 		27BF00000000000000000008 /* PreviewAssist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000008 /* PreviewAssist.swift */; };
+		27BF000000000000000000F6 /* CameraMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F6 /* CameraMetrics.swift */; };
 		27BF000000000000000000F2 /* FilmRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F2 /* FilmRenderer.swift */; };
 		27BF000000000000000000F1 /* FrameGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F1 /* FrameGeometry.swift */; };
 		27BF00000000000000000010 /* PreviewPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF00000000000000000010 /* PreviewPhoto.swift */; };
@@ -49,6 +51,7 @@
 /* Begin PBXFileReference section */
 		05CC5449066C71C1FEB3A67E /* LightMeter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LightMeter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		160944A873C68C8AB79474C6 /* FilmSelectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmSelectorView.swift; sourceTree = "<group>"; };
+		27AF000000000000000000F7 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsView.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F5 /* StorageUsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageUsageView.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F4 /* FilmMarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmMarkView.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F3 /* ScanComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanComparisonView.swift; sourceTree = "<group>"; };
@@ -78,6 +81,7 @@
 		27AF00000000000000000004 /* CameraStartupRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStartupRecovery.swift; sourceTree = "<group>"; };
 		27AF00000000000000000005 /* CameraMeteringReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMeteringReading.swift; sourceTree = "<group>"; };
 		27AF00000000000000000008 /* PreviewAssist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewAssist.swift; sourceTree = "<group>"; };
+		27AF000000000000000000F6 /* CameraMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMetrics.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F2 /* FilmRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmRenderer.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F1 /* FrameGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameGeometry.swift; sourceTree = "<group>"; };
 		27AF00000000000000000010 /* PreviewPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewPhoto.swift; sourceTree = "<group>"; };
@@ -97,6 +101,7 @@
 				59A159C394AA47B93E3EA360 /* CameraPreviewView.swift */,
 				FB7F154D4A143F8CB91C3796 /* ExposureInfoView.swift */,
 				160944A873C68C8AB79474C6 /* FilmSelectorView.swift */,
+				27AF000000000000000000F7 /* DiagnosticsView.swift */,
 				27AF000000000000000000F5 /* StorageUsageView.swift */,
 				27AF000000000000000000F4 /* FilmMarkView.swift */,
 				27AF000000000000000000F3 /* ScanComparisonView.swift */,
@@ -167,6 +172,7 @@
 			children = (
 				27AF00000000000000000005 /* CameraMeteringReading.swift */,
 				27AF00000000000000000008 /* PreviewAssist.swift */,
+				27AF000000000000000000F6 /* CameraMetrics.swift */,
 				27AF000000000000000000F2 /* FilmRenderer.swift */,
 				27AF000000000000000000F1 /* FrameGeometry.swift */,
 				27AF00000000000000000010 /* PreviewPhoto.swift */,
@@ -247,6 +253,7 @@
 			files = (
 				27BF00000000000000000005 /* CameraMeteringReading.swift in Sources */,
 				27BF00000000000000000008 /* PreviewAssist.swift in Sources */,
+				27BF000000000000000000F6 /* CameraMetrics.swift in Sources */,
 				27BF000000000000000000F2 /* FilmRenderer.swift in Sources */,
 				27BF000000000000000000F1 /* FrameGeometry.swift in Sources */,
 				27BF00000000000000000010 /* PreviewPhoto.swift in Sources */,
@@ -264,6 +271,7 @@
 				F9C612DF6166805EFB782EF1 /* ExposureInfoView.swift in Sources */,
 				33CA67A1ACB6BC402D3AF4AA /* FilmPreset.swift in Sources */,
 				CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */,
+				27BF000000000000000000F7 /* DiagnosticsView.swift in Sources */,
 				27BF000000000000000000F5 /* StorageUsageView.swift in Sources */,
 				27BF000000000000000000F4 /* FilmMarkView.swift in Sources */,
 				27BF000000000000000000F3 /* ScanComparisonView.swift in Sources */,

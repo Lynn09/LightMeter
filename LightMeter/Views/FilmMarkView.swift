@@ -1,59 +1,67 @@
 import SwiftUI
 
-/// A miniature contact-sheet label. The full stock name is read by the adjacent button text.
+/// The adjacent text supplies the stock name to VoiceOver.
 struct FilmMarkView: View {
     let film: FilmPreset
 
-    private var mark: (maker: String, code: String, band: String, stripe: String) {
+    private var mark: (brand: String, name: String, body: String, band: String, edge: String) {
         switch film.packagingImageName {
-        case "film_pack_velvia_50":     ("FUJIFILM", "VEL", "B7CFA1", "316953")
-        case "film_pack_velvia_100":    ("FUJIFILM", "VEL", "E6A1AE", "824669")
-        case "film_pack_provia_100f":   ("FUJIFILM", "PRO", "94CDC5", "2C626B")
-        case "film_pack_ektachrome":    ("KODAK", "EKT", "A6BFE8", "405589")
-        case "film_pack_portra_160":    ("KODAK", "POR", "EDC8B2", "AF796B")
-        case "film_pack_portra_400":    ("KODAK", "POR", "E3B18D", "965345")
-        case "film_pack_gold_200":      ("KODAK", "GLD", "E9CA78", "A07131")
-        case "film_pack_ultramax_400":  ("KODAK", "ULT", "BEB2DA", "654F8B")
-        default:                        ("FILM", "—", "C5C6BF", "66695E")
+        case "film_pack_velvia_50":    ("FUJIFILM", "VELVIA", "71234C", "D54879", "FF9781")
+        case "film_pack_velvia_100":   ("FUJIFILM", "VELVIA", "AE333F", "F47755", "FFD3A1")
+        case "film_pack_provia_100f":  ("FUJIFILM", "PROVIA", "134A68", "269EB1", "80DFCD")
+        case "film_pack_ektachrome":   ("KODAK", "EKTACHROME", "23356B", "4E70CD", "BAD8F8")
+        case "film_pack_portra_160":   ("KODAK", "PORTRA", "783F56", "DA877D", "FFD3AE")
+        case "film_pack_portra_400":   ("KODAK", "PORTRA", "713424", "D86637", "FFAF56")
+        case "film_pack_gold_200":     ("KODAK", "GOLD", "8A4F0B", "EFA521", "FFE682")
+        case "film_pack_ultramax_400": ("KODAK", "ULTRAMAX", "302663", "7060C6", "F69158")
+        default: ("FILM", film.name.uppercased(), "34413B", "60796D", "B5BCB8")
         }
     }
 
     var body: some View {
-        let label = mark
+        let stock = mark
+        let speed = film.packagingImageName == "film_pack_provia_100f" ? "100F" : String(film.iso)
         Canvas { context, size in
-            let unit = min(size.width / 32, size.height / 40)
-            context.translateBy(x: (size.width - unit * 32) / 2, y: (size.height - unit * 40) / 2)
-            context.scaleBy(x: unit, y: unit)
-
-            let ink = MeterStyle.body
-            var stock = Path(roundedRect: CGRect(x: 0, y: 0, width: 32, height: 40), cornerRadius: 2)
-            for row in [1.5, 36.5] {
-                for index in 0..<6 {
-                    let hole = CGRect(x: 2 + 5 * CGFloat(index), y: row, width: 3, height: 2)
-                    stock.addRoundedRect(in: hole, cornerSize: CGSize(width: 0.6, height: 0.6))
-                }
+            let scale = min(size.width / 124, size.height / 160)
+            context.translateBy(x: (size.width - 124 * scale) / 2, y: (size.height - 160 * scale) / 2)
+            context.scaleBy(x: scale, y: scale)
+            let frame = Path(roundedRect: CGRect(x: 0, y: 0, width: 124, height: 160), cornerRadius: 7)
+            context.clip(to: frame)
+            let paper = Color(hex: "F8F1DF") ?? MeterStyle.paper
+            let dark = Color(hex: "161B19") ?? MeterStyle.body
+            let fuji = stock.brand == "FUJIFILM"
+            let ink = fuji ? Color.white : dark
+            let header = Color(hex: fuji ? "119569" : "F5BB46") ?? MeterStyle.amber
+            context.fill(frame, with: .color(Color(hex: stock.body) ?? dark))
+            context.fill(Path(CGRect(x: 0, y: 0, width: 124, height: 29)), with: .color(header))
+            for i in 0..<2 {
+                let tab = CGRect(x: 102 + i * 8, y: 9, width: 5, height: 11)
+                context.fill(Path(roundedRect: tab, cornerRadius: 1), with: .color(ink.opacity(0.85)))
             }
-            context.fill(stock, with: .color(MeterStyle.paper), style: FillStyle(eoFill: true))
-            let band = CGRect(x: 0, y: 11, width: 32, height: 12)
-            context.fill(Path(band), with: .color(Color(hex: label.band) ?? MeterStyle.secondary))
-            var stripe = Path()
-            stripe.move(to: CGPoint(x: 27, y: 11))
-            stripe.addLine(to: CGPoint(x: 32, y: 11))
-            stripe.addLine(to: CGPoint(x: 28, y: 23))
-            stripe.addLine(to: CGPoint(x: 23, y: 23))
-            stripe.closeSubpath()
-            context.fill(stripe, with: .color(Color(hex: label.stripe) ?? ink))
-
-            func text(_ string: String, size: CGFloat, x: CGFloat, y: CGFloat, weight: Font.Weight) {
-                let glyphs = Text(verbatim: string)
-                    .font(.system(size: size, weight: weight).monospacedDigit())
-                    .foregroundColor(ink)
-                context.draw(glyphs, at: CGPoint(x: x, y: y))
+            for (dy, tint) in [(0.0, stock.edge), (8.0, stock.band)] {
+                var curve = Path()
+                curve.move(to: CGPoint(x: 0, y: 116 + dy))
+                curve.addCurve(to: CGPoint(x: 124, y: 80 + dy),
+                               control1: CGPoint(x: 62, y: 116 + dy),
+                               control2: CGPoint(x: 95, y: 110 + dy))
+                curve.addLine(to: CGPoint(x: 124, y: 160))
+                curve.addLine(to: CGPoint(x: 0, y: 160))
+                curve.closeSubpath()
+                context.fill(curve, with: .color(Color(hex: tint) ?? MeterStyle.secondary))
             }
-            text(label.maker, size: 5.5, x: 16, y: 7.3, weight: .semibold)
-            text(label.code, size: 8.5, x: 12.5, y: 17, weight: .bold)
-            text("ISO", size: 4.0, x: 5.4, y: 30, weight: .semibold)
-            text(String(film.iso), size: 9.6, x: 20.5, y: 29.5, weight: .bold)
+            for i in 0..<7 {
+                let hole = CGRect(x: 9 + i * 16, y: 145, width: 10, height: 7)
+                context.fill(Path(roundedRect: hole, cornerRadius: 1.5), with: .color(dark))
+            }
+            func label(_ value: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat,
+                       _ weight: Font.Weight, _ color: Color, _ tracking: CGFloat) {
+                let text = Text(verbatim: value).font(.system(size: size, weight: weight))
+                    .tracking(tracking).foregroundColor(color)
+                context.draw(text, at: CGPoint(x: x, y: y), anchor: .leading)
+            }
+            label(stock.brand, 10, 15, 15, .bold, ink, 0.9)
+            label(stock.name, 9, 49, stock.name.count > 8 ? 14 : 17, .semibold, paper, 0.4)
+            label(speed, 7, 83, speed.count == 4 ? 36 : 46, .bold, paper, -1.8)
         }
         .accessibilityHidden(true)
     }

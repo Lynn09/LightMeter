@@ -4,32 +4,72 @@ struct FilmSelectorView: View {
     let selectedFilm: FilmPreset
     let onFilmSelected: (FilmPreset) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .caption) private var preferredWidth: CGFloat = 196
+    @ScaledMetric(relativeTo: .subheadline) private var preferredHeight: CGFloat = 60
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(FilmPreset.allPresets) { film in
-                        Button { onFilmSelected(film) } label: {
-                            HStack {
-                                FilmMarkView(film: film).frame(width: 34, height: 42)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(film.name).font(.subheadline.weight(.medium)).foregroundStyle(film == selectedFilm ? MeterStyle.amber : MeterStyle.paper)
-                                    Text("ISO \(film.iso) · \(FilmCalibration.load(for: film, defaults: .standard).displayRange(for: film))").font(.caption2)
-                                    Text(film.localizedDescription).font(.caption2).foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(6)
-                            .background(film == selectedFilm ? MeterStyle.amber.opacity(0.14) : MeterStyle.line.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+        let height = min(96, max(58, preferredHeight))
+        GeometryReader { area in
+            let width = min(max(0, area.size.width - 16), max(184, preferredWidth))
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: MeterStyle.gap) {
+                        ForEach(FilmPreset.allPresets) { film in
+                            option(film, width: width, height: height)
+                                .id(film.id)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(film == selectedFilm ? .isSelected : [])
-                        .id(film.id)
+                    }
+                    // Both end stocks can reach the same center position as the middle ones.
+                    .padding(.horizontal, (area.size.width - width) / 2)
+                }
+                .onAppear { proxy.scrollTo(selectedFilm.id, anchor: .center) }
+                .onChange(of: area.size) { _ in
+                    proxy.scrollTo(selectedFilm.id, anchor: .center)
+                }
+                .onChange(of: selectedFilm.id) { id in
+                    withAnimation(reduceMotion ? nil : MeterStyle.settle) {
+                        proxy.scrollTo(id, anchor: .center)
                     }
                 }
-                .padding(.horizontal, 16)
             }
-            .onAppear { proxy.scrollTo(selectedFilm.id, anchor: .center) }
         }
-        .padding(.bottom, 6)
+        .frame(height: height)
+        .padding(.bottom, MeterStyle.gap)
+    }
+
+    private func option(_ film: FilmPreset, width: CGFloat, height: CGFloat) -> some View {
+        let active = film == selectedFilm
+        let latitude = FilmCalibration.load(for: film).displayRange(for: film)
+        let border = RoundedRectangle(cornerRadius: MeterStyle.corner, style: .continuous)
+        return Button { onFilmSelected(film) } label: {
+            HStack(spacing: MeterStyle.gap) {
+                FilmMarkView(film: film).frame(width: 34, height: 42)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) {
+                        Text(film.name).font(.subheadline.weight(.semibold))
+                        if active {
+                            Image(systemName: "checkmark").font(.caption2.bold())
+                        }
+                    }
+                    .foregroundStyle(active ? MeterStyle.amber : MeterStyle.paper)
+                    Text("ISO \(film.iso) · \(latitude)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(active ? MeterStyle.paper : MeterStyle.secondary)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, MeterStyle.gap)
+            .frame(width: width, height: height)
+            .background(active ? MeterStyle.amber.opacity(0.10) : MeterStyle.line.opacity(0.30), in: border)
+            .overlay { border.strokeBorder(active ? MeterStyle.amber : MeterStyle.line, lineWidth: 1) }
+            .contentShape(border)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(film.name)
+        .accessibilityValue("ISO \(film.iso)，宽容度 \(latitude)，\(film.localizedDescription)")
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

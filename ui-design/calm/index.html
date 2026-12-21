@@ -8,29 +8,15 @@ button{color:inherit;background:none;border:none;padding:0;min-height:44px;font:
 .grid .ev:nth-last-child(-n+5){position:relative}
 .scene:has(.grid) .overlay{padding:0 12px;height:28px;font-size:10px}
 .scene:has(.grid) .mode{font-size:11px}
-nav{display:flex;gap:4px;border:1px solid #babdb4;border-radius:22px;padding:3px}
+nav{display:flex;flex-wrap:wrap;gap:4px;border:1px solid #babdb4;border-radius:22px;padding:3px}
 nav a{font:13px var(--sans);text-decoration:none;color:inherit;padding:8px 14px;border-radius:20px}
 nav a.on{background:var(--body);color:var(--text)}
 @media(max-width:600px){header{flex-wrap:wrap;gap:12px}nav a{padding:7px 10px}h1{font-size:28px}}
 .ev{font:12px var(--mono);padding:4px 7px;border-radius:var(--radius);background:#121612ad}.hot{background:repeating-linear-gradient(-55deg,#30291e 0 4px,#745632 4px 7px);color:#ffe7b5}.cold{color:var(--shadow)}.overlay{position:absolute;bottom:0;left:0;right:0;padding:14px 15px 8px;background:linear-gradient(transparent,#10151488);font:11px var(--mono)}.overlay button{min-width:44px;font:13px -apple-system,sans-serif}.active{color:var(--focus)}.tools{padding:0 18px;height:46px;color:var(--sub);font-size:12px}.tools button{min-width:45px}.scale{height:62px;margin:0 22px;position:relative;touch-action:none;cursor:ew-resize}.ticks{height:21px;background:repeating-linear-gradient(to right,#7e847c 0 1px,transparent 1px calc(100% / 30)) bottom/100% 6px no-repeat,repeating-linear-gradient(to right,#bdc1b7 0 1px,transparent 1px 10%) bottom/100% 13px no-repeat;border-right:1px solid #aaa}.scale i{display:block;position:absolute;top:3px;height:22px;width:2px;background:var(--focus);transition:left var(--ease)}.scale .row{margin:7px -5px;font:10px var(--mono);color:var(--sub)}.values{margin:0 16px;border-top:1px solid var(--hair);height:84px}.values button{width:50%;font:400 31px var(--sans);font-variant-numeric:tabular-nums}.values button+button{border-left:1px solid var(--hair)}.values small{display:block;font:11px -apple-system,sans-serif;color:var(--sub);margin-bottom:5px}.actions{height:74px;padding:0 22px}.actions button{min-width:56px;font-size:12px}.shutter{width:54px;height:54px;border-radius:50%;background:var(--text);border:4px solid var(--body);outline:1px solid var(--text);color:var(--body);font-size:20px!important}.shutter.lock{background:var(--focus);outline-color:var(--focus)}.shutter:hover{color:#000}.home{height:4px;width:100px;margin:12px auto 0;background:#cccfc6;border-radius:4px}.dial{height:62px;display:flex;align-items:center;justify-content:center;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 30% 70%,transparent)}.dial button{flex:0 0 20%;font:15px var(--mono);color:var(--sub)}.dial .active{color:var(--focus);font-size:21px}footer{margin-top:32px;gap:12px;color:#535951;flex-wrap:wrap}footer span{display:flex;align-items:center;gap:7px}footer i{width:14px;height:14px;border:1px solid #0001;border-radius:50%}aside{font-size:12px;color:#656b63;text-align:center;margin-top:24px}
 @media(max-width:980px){.board{grid-template-columns:minmax(0,390px);justify-content:center}main{padding:24px 16px}header p{display:none}footer{justify-content:center}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .phone button,.phone span,.phone small{font-variant-numeric:tabular-nums}</style>
-<link rel="stylesheet" href="finder.css"><script src="finder.js"></script><link rel="stylesheet" href="studio.css"><script src="studio.js"></script><main><header><h1>LightMeter<span>静观</span></h1><nav><a href="#studio">测光与回看</a><a href="#finder">取景预览</a><a href="#flow">控件研究</a><a href="#zones">分区对比</a></nav></header><div class="board"></div><footer></footer><aside>右下角循环切换点测光、9、16、25 区 · 按中央键锁定或释放 · 点击光圈值展开拨盘 · 轻点分区尺调整曝光</aside></main>
-<script>
-function paint(c,study=false){
-let g=c.getContext('2d'),seed=347,r=()=>((seed=seed*16807%2147483647)/2147483647),grad=g.createLinearGradient(0,0,0,856)
-;['#8d9d9c','#e4d8c0','#f4e3bf','#a6b0a7','#586c68'].forEach((v,i)=>grad.addColorStop(i/4,v));g.fillStyle=grad;g.fillRect(0,0,800,856)
-function disk(x,y,a,col){g.fillStyle=col;g.beginPath();g.arc(x,y,a,0,7);g.fill()}
-if(study)disk(153,342,8,"#ffebc4");else disk(545,226,41,'#fff5d5')
-for(let j=0;j<5;j++){
-let y0=328+j*69
-g.fillStyle=['#a8aca0','#899895','#687f7c','#485f5b','#2d4643'][j];g.beginPath();g.moveTo(0,856)
-for(let x=0;x<=800;x+=2){let y=y0+64*Math.sin(x/210+j*2)+21*Math.sin(x/70+j)+8*Math.sin(x/29)+r()*5;g.lineTo(x,y);if(j>1){let h=r()*j*j;g.lineTo(x+1,y-h);g.lineTo(x+2,y)}}g.lineTo(800,856);g.fill()
-let m=g.createLinearGradient(0,y0-30,0,y0+140);m.addColorStop(0,'#e1ddc900');m.addColorStop(1,'#e1ddc9aa');g.fillStyle=m;g.fillRect(0,y0-30,800,900)}
-function pine(x,y,h){g.fillStyle='#192e2a';g.fillRect(x-h*.008,y-h,h*.016,h);for(let i=0;i<130;i++){let t=r(),a=x+(r()-.5)*t*h*.39,b=y-h+t*h*.95;g.beginPath();g.moveTo(x,b-12);g.lineTo(a,b+9);g.lineTo(x,b+3);g.fill();for(let j=0;j<14;j++){let q=r();disk(x+(a-x)*q,b+q*12-r()*10,r()*h*.016,'#192e2a')}}}
-for(let x=0;x<850;x+=8)pine(x,885,55+r()*105+Math.pow(Math.abs(x-500)/500,3)*245)
-pine(112,875,478);pine(202,870,341);pine(730,900,307)
-let d=g.getImageData(0,0,800,856);for(let i=0;i<d.data.length;i+=4){let n=(r()+r()-1)*(study?8:26);for(let j=0;j<3;j++)d.data[i+j]+=n}g.putImageData(d,0,0)}
+<link rel="stylesheet" href="finder.css"><script src="finder.js"></script><link rel="stylesheet" href="studio.css"><script src="studio.js"></script><main><header><h1>LightMeter<span>静观</span></h1><nav><a href="matrix.html">画幅与测光</a><a href="#studio">测光与回看</a><a href="#finder">取景预览</a><a href="#flow">控件研究</a><a href="#zones">分区对比</a></nav></header><div class="board"></div><footer></footer><aside>右下角循环切换点测光、9、16、25 区 · 按中央键锁定或释放 · 点击光圈值展开拨盘 · 轻点分区尺调整曝光</aside></main>
+<script src="scene.js"></script><script>
 let src=document.createElement('canvas');src.width=800;src.height=856;paint(src)
 const stops=[1,1.4,2,2.8,4,5.6,8,11,16,22,32],films=['Portra 400','Provia 100F','Velvia 50']
 const samples = {

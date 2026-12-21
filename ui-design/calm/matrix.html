@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightMeter · 画幅与测光</title>
+<style>
+*{box-sizing:border-box;font-variant-numeric:tabular-nums}
+body{margin:0 auto;padding:32px 42px;max-width:1320px;background:#eeede6;color:#242b28;font:15px -apple-system,"PingFang SC",sans-serif}
+header,h2,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #c5c6bc;padding-bottom:18px}
+h1{font-size:25px;margin:0;font-weight:600}h1 span{margin-left:20px;font-size:17px;font-weight:400}
+h2{font-size:18px;margin:22px 0 12px;font-weight:600}
+small,footer{font-size:14px;color:#59655d;font-weight:400}
+button,select{cursor:pointer;background:transparent;color:inherit;font:inherit;border:1px solid #afb4aa;border-radius:20px;padding:7px 15px}
+section{display:grid;gap:13px;grid-template-columns:repeat(5,1fr)}
+article{background:#191d1b;border-radius:12px;color:#efece2;padding:14px}
+article[aria-pressed=true]{box-shadow:0 0 0 3px #be8b49}
+.bar{margin-bottom:12px;font-size:17px;font-weight:550}
+article small{color:#bdc4bb;font-size:13px}
+.window{background:#101311;display:flex;justify-content:center;align-items:center;height:178px}
+canvas{display:block;max-width:100%;max-height:100%}
+.caption{margin-top:11px;color:#dfb678;font-size:14px;text-align:center}
+#meters{grid-template-columns:repeat(3,1fr)}
+#meters .window{height:250px}
+p{margin:10px 0 0;font-size:14px;text-align:center;color:#e0e1d8}
+footer{margin-top:21px;border-top:1px solid #c5c6bc;padding-top:14px}
+a{color:inherit}#formats article{cursor:pointer}
+@media(max-width:850px){body{padding:18px}section,#meters{grid-template-columns:repeat(2,1fr)}.window{height:150px}#meters .window{height:180px}}
+@media(max-width:590px){#meters{grid-template-columns:1fr}#meters .window{height:260px}article{padding:9px}.bar{font-size:15px;gap:4px}small{font-size:12px}}
+</style>
+<header><h1>LightMeter<span>画幅与测光</span></h1>
+<div><select id="lens" aria-label="实际焦距"><option>50 mm</option><option selected>80 mm</option><option>105 mm</option><option>150 mm</option></select>
+<button id="turn">横幅 ⇄ 竖幅</button></div></header>
+<h2>01　同一机位，改变画幅 <small>点击画幅联动下方取景　·　角度为水平 × 垂直</small></h2>
+<section id="formats"></section>
+<h2>02　同一构图，改变测光方式 <small id="selection"></small></h2>
+<section id="meters"></section>
+<footer><span>交互原型　/　示例场景与读数。实际视角受手机镜头覆盖范围限制。</span><a href="index.html#studio">返回测光与回看 ↗</a></footer>
+<script src="scene.js"></script>
+<script>
+const gates=[['135',36,24],['645',56,41.5],['6×6',56,56],['6×7',70,56],['4×5',120,96]]
+const src=document.createElement('canvas')
+src.width=800;src.height=856;paint(src,false,[448,324,18])
+let selected=2,portrait=false,n=4
+const $=id=>document.getElementById(id)
+function draw(){
+ const mm=parseInt($('lens').value)
+ const angle=mmSpan=>(360/Math.PI*Math.atan(mmSpan/(2*mm))).toFixed(1)+'°'
+ const gate=i=>portrait?[gates[i][2],gates[i][1]]:gates[i].slice(1)
+ function panel(parent,i,title,detail,caption,help){
+   const el=document.createElement('article')
+   el.innerHTML='<div class="bar">'+title+'<small>'+detail+'</small></div><div class="window"><canvas></canvas></div><div class="caption">'+caption+'</div>'+(help?'<p>'+help+'</p>':'')
+   $(parent).append(el)
+   const canvas=el.querySelector('canvas'),[w,h]=gate(i)
+   const k=720/Math.max(w,h)
+   canvas.width=Math.round(k*w);canvas.height=Math.round(k*h)
+   const ctx=canvas.getContext('2d'),sw=320*w/mm,sh=320*h/mm
+   const cx=400,cy=385
+   ctx.drawImage(src,cx-sw/2,cy-sh/2,sw,sh,0,0,canvas.width,canvas.height)
+   return {el,ctx,W:canvas.width,H:canvas.height}
+ }
+ $('formats').replaceChildren()
+ gates.forEach(([name,a,b],i)=>{
+    const [w,h]=gate(i)
+    const {el}=panel('formats',i,name,a+' × '+b+' mm',angle(w)+' × '+angle(h))
+    el.setAttribute('role','button');el.tabIndex=0;el.setAttribute('aria-pressed',selected===i)
+    el.onclick=()=>{selected=i;draw();$('formats').children[i].focus({preventScroll:true})}
+    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}
+ })
+ $('selection').textContent=gates[selected][0]+'　/　'+mm+' mm　·　点击分区图切换 9、16、25 区'
+ $('meters').replaceChildren()
+ const {ctx:g,W,H}=panel('meters',selected,'单点','中央瞄准','中央键测光并定格','对准主体，读取中央位置的曝光')
+ g.strokeStyle='#151a18';g.lineWidth=8;g.strokeRect(W/2-45,H/2-45,90,90)
+ g.strokeStyle='white';g.lineWidth=4;g.strokeRect(W/2-45,H/2-45,90,90)
+ const {ctx:m}=panel('meters',selected,'手动多点','3 / 5 点','逐点采样　·　最后拍一张','可跨时间采样，按所选策略合成曝光')
+ ;[[.21,.21],[.72,.47],[.39,.8]].forEach(([x,y],i)=>{
+    m.beginPath();m.arc(x*W,y*H,32,0,2*Math.PI);m.fillStyle='#19201fda';m.fill()
+    m.lineWidth=5;m.strokeStyle=['#65dc91','#fcaf57','#fc7564'][i];m.stroke()
+    m.font='bold 34px sans-serif';m.fillStyle='white';m.textAlign='center';m.fillText(i+1,x*W,y*H+12)
+ })
+ const {ctx:z,el}=panel('meters',selected,'同时分区',n*n+' 区　↻','同一帧采样　·　锁定整幅','按格查看相对曝光，定位高光和暗部')
+ el.style.cursor='pointer';el.tabIndex=0;el.setAttribute('role','button')
+ el.onclick=()=>{n=n===5?3:n+1;draw();$('meters').lastChild.focus({preventScroll:true})}
+ el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}
+ const ww=W/n,hh=H/n,s=Math.min(38,ww/3.1)
+ z.textAlign='center';z.font='500 '+s+'px sans-serif'
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+   const x=ww*(c+.5),y=hh*(r+.5),ev=2.3-4.6*r/(n-1)+.6*Math.sin(c*1.7+r)
+   z.strokeStyle='#ffffff88';z.lineWidth=2;z.strokeRect(c*ww,r*hh,ww,hh)
+   z.fillStyle='#0f1714bc';z.fillRect(x-1.42*s,y-.77*s,s*2.84,s*1.54)
+   z.fillStyle=ev>2?'#ffcd85':ev< -2?'#b0e6f4':'white'
+   z.fillText((ev>0?'+':'')+ev.toFixed(1),x,y+s*.35)
+ }
+}
+$('turn').onclick=()=>{portrait=!portrait;draw()}
+$('lens').onchange=draw
+draw()
+</script></html>

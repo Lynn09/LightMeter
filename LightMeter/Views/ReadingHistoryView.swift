@@ -42,35 +42,82 @@ struct ReadingHistoryView: View {
     @State private var removing: FrameRecord?
     @State private var deletionFailed = false
 
+    @Environment(\.calendar) private var calendar
+    @State private var query = ""
+
+    private struct Day: Identifiable {
+        let id: Date
+        let shots: [FrameRecord]
+    }
+
+    private var days: [Day] {
+        let terms = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let matches = history.records.filter { shot in
+            guard !terms.isEmpty else { return true }
+            let searchable = shot.film + " " + shot.caption
+            return terms.allSatisfy { searchable.localizedStandardContains($0) }
+        }
+        // ReadingStore already orders each day's records newest first, with ties by UUID.
+        let groups = Dictionary(grouping: matches) { calendar.startOfDay(for: $0.date) }
+        return groups.map { Day(id: $0.key, shots: $0.value) }.sorted { $0.id > $1.id }
+    }
+
     var body: some View {
+        let timeline = days
         List {
-            if history.records.isEmpty {
-                Text("还没有测光记录。开启「测光并拍照」后，照片和参数会保存在这里。")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(history.records) { shot in
-                NavigationLink {
-                    ReadingDetail(shot: shot, history: history)
-                } label: {
-                    HStack(spacing: 12) {
-                        ReadingImage(store: history.store, shot: shot, thumbnail: true)
-                            .frame(width: 64, height: 70)
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(shot.film).font(.headline)
-                            Text(shot.settings).font(.subheadline.monospacedDigit())
-                            Text(shot.date.formatted(date: .abbreviated, time: .standard))
-                                .font(.caption).foregroundStyle(MeterStyle.secondary)
-                            if !shot.caption.isEmpty { Text(shot.caption).font(.caption) }
+            ForEach(timeline) { day in
+                Section {
+                    ForEach(day.shots) { shot in
+                        NavigationLink {
+                            ReadingDetail(shot: shot, history: history)
+                        } label: {
+                            timelineRow(shot)
+                        }
+                        .swipeActions {
+                            Button("删除", role: .destructive) { removing = shot }
                         }
                     }
-                }
-                .swipeActions {
-                    Button("删除", role: .destructive) { removing = shot }
+                    .listRowBackground(MeterStyle.line.opacity(0.35))
+                    .listRowSeparatorTint(MeterStyle.line)
+                } header: {
+                    HStack {
+                        Text(day.id, format: .dateTime.year().month().day().weekday())
+                            .foregroundStyle(MeterStyle.paper)
+                        Spacer()
+                        Text("\(day.shots.count) 条")
+                            .monospacedDigit()
+                            .foregroundStyle(MeterStyle.secondary)
+                    }
+                    .font(MeterStyle.label)
+                    .textCase(nil)
                 }
             }
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(MeterStyle.body)
+        .overlay {
+            if timeline.isEmpty {
+                VStack(spacing: MeterStyle.gap) {
+                    Image(systemName: history.records.isEmpty ? "lightmeter" : "magnifyingglass")
+                        .font(.title2)
+                        .foregroundStyle(MeterStyle.amber)
+                    Text(history.records.isEmpty ? "还没有测光记录" : "没有匹配的记录")
+                        .font(.headline)
+                        .foregroundStyle(MeterStyle.paper)
+                    Text(history.records.isEmpty ? "开启「测光并拍照」后，照片和参数会保存在这里。" : "试试其他卷名、张号或胶片名。")
+                        .font(.subheadline)
+                        .foregroundStyle(MeterStyle.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(MeterStyle.inset)
+                .allowsHitTesting(false)
+            }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "卷名、张号或胶片名")
         .navigationTitle("测光记录")
+        .navigationBarTitleDisplayMode(.inline)
+        .tint(MeterStyle.amber)
         .confirmationDialog("删除这条记录、取景照片及所有冲扫副本？", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible, presenting: removing) { shot in
@@ -85,6 +132,31 @@ struct ReadingHistoryView: View {
         }
         .alert("未能删除记录", isPresented: $deletionFailed) { Button("好") {} }
     }
+
+    private func timelineRow(_ shot: FrameRecord) -> some View {
+        HStack(spacing: 12) {
+            ReadingImage(store: history.store, shot: shot, thumbnail: true)
+                .frame(width: 64, height: 76)
+                .background(MeterStyle.body)
+                .clipShape(RoundedRectangle(cornerRadius: MeterStyle.corner))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(shot.date, format: .dateTime.hour().minute().second())
+                    .font(MeterStyle.label.monospacedDigit())
+                    .foregroundStyle(MeterStyle.amber)
+                Text(shot.film).font(.headline)
+                Text(shot.settings).font(.subheadline.monospacedDigit())
+                if !shot.caption.isEmpty {
+                    Text(shot.caption)
+                        .font(.caption)
+                        .foregroundStyle(MeterStyle.secondary)
+                        .lineLimit(2)
+                }
+            }
+            .foregroundStyle(MeterStyle.paper)
+        }
+        .padding(.vertical, 4)
+    }
 }
 
 extension FrameRecord {
@@ -92,7 +164,10 @@ extension FrameRecord {
         "\(ExposureCalculator.formatAperture(aperture))    \(ExposureCalculator.formatShutterSpeed(shutter))    EI \(ei)"
     }
     var caption: String {
-        [rollName, frameLabel.map { "#\($0)" }].compactMap { $0 }.joined(separator: " · ")
+        let title = rollName ?? roll.map { "第 \($0) 卷" }
+        let frame = frameLabel ?? number.map(String.init)
+        return [title, frame.map { $0.hasPrefix("#") ? $0 : "#\($0)" }]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 }
 

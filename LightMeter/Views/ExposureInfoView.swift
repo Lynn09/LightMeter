@@ -27,12 +27,13 @@ struct ExposureInfoView: View {
                 HStack(spacing: 4) {
                     Text(title)
                     Image(systemName: locked ? "lock.fill" : "chevron.up").font(.caption2)
+                        .foregroundStyle(locked ? MeterStyle.vermilion : MeterStyle.secondary)
                 }
-                .font(MeterStyle.label).foregroundStyle(locked ? MeterStyle.amber : MeterStyle.secondary)
+                .font(MeterStyle.label).foregroundStyle(locked ? MeterStyle.paper : MeterStyle.secondary)
                 Text(value).font(MeterStyle.readout)
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
             }
-            .foregroundStyle(locked ? MeterStyle.amber : MeterStyle.paper)
+            .foregroundStyle(locked ? MeterStyle.paperWhite : MeterStyle.paper)
             .frame(maxWidth: .infinity, minHeight: 72)
             .contentShape(Rectangle())
         }

@@ -33,12 +33,14 @@ struct ZoneScaleView: View {
                     bracket.addLine(to: CGPoint(x: x(minZone), y: 4))
                     bracket.addLine(to: CGPoint(x: x(maxZone), y: 4))
                     bracket.addLine(to: CGPoint(x: x(maxZone), y: 7))
-                    context.stroke(bracket, with: .color(MeterStyle.amber.opacity(0.75)), lineWidth: 1)
+                    context.stroke(bracket, with: .color(MeterStyle.paper.opacity(0.5)), lineWidth: 1)
                     for i in 0...30 {
                         let major = i.isMultiple(of: 3)
-                        let height: CGFloat = major ? 14 : 6
+                        let middle = i == 15
+                        let height: CGFloat = middle ? 16 : major ? 13 : 6
                         let mark = CGRect(x: x(Double(i) / 3) - 0.5, y: 29 - height, width: 1, height: height)
-                        context.fill(Path(mark), with: .color(major ? MeterStyle.paper : MeterStyle.secondary.opacity(0.6)))
+                        let tone = middle ? MeterStyle.paperWhite : major ? MeterStyle.paper.opacity(0.85) : MeterStyle.secondary.opacity(0.7)
+                        context.fill(Path(mark), with: .color(tone))
                     }
                     if let map {
                         for cell in map.cells {
@@ -51,8 +53,9 @@ struct ZoneScaleView: View {
                         }
                         return
                     }
-                    let pointer = CGRect(x: x(min(10, max(0, 5 + compensation))) - 1, y: 9, width: 2, height: 21)
-                    context.fill(Path(pointer), with: .color(MeterStyle.amber))
+                    let pointerX = x(min(10, max(0, 5 + compensation)))
+                    let pointer = CGRect(x: pointerX - 1, y: 9, width: 2, height: 21)
+                    context.fill(Path(roundedRect: pointer, cornerRadius: 1), with: .color(MeterStyle.vermilion))
                     for point in meteringPoints {
                         let zone = point.zonePosition ?? Double(point.zone)
                         let rect = CGRect(x: x(min(10, max(0, zone))) - 4, y: 8, width: 8, height: 8)
@@ -88,7 +91,7 @@ struct ZoneScaleView: View {
                     ForEach(labels.indices, id: \.self) { i in
                         Text(labels[i])
                             .font(.system(size: 11, weight: i == 5 ? .semibold : .regular))
-                            .foregroundStyle(i == 5 ? MeterStyle.paper : MeterStyle.secondary)
+                            .foregroundStyle(i == 5 ? MeterStyle.paperWhite : MeterStyle.secondary)
                             .frame(width: unit)
                     }
                 }

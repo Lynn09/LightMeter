@@ -50,9 +50,10 @@ struct FilmSelectorView: View {
                         Text(film.name).font(.subheadline.weight(.semibold))
                         if active {
                             Image(systemName: "checkmark").font(.caption2.bold())
+                                .foregroundStyle(MeterStyle.vermilion)
                         }
                     }
-                    .foregroundStyle(active ? MeterStyle.amber : MeterStyle.paper)
+                    .foregroundStyle(active ? MeterStyle.paperWhite : MeterStyle.paper)
                     Text("ISO \(film.iso) · \(latitude)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(active ? MeterStyle.paper : MeterStyle.secondary)
@@ -63,8 +64,8 @@ struct FilmSelectorView: View {
             }
             .padding(.horizontal, MeterStyle.gap)
             .frame(width: width, height: height)
-            .background(active ? MeterStyle.amber.opacity(0.10) : MeterStyle.line.opacity(0.30), in: border)
-            .overlay { border.strokeBorder(active ? MeterStyle.amber : MeterStyle.line, lineWidth: 1) }
+            .background(active ? MeterStyle.paper.opacity(0.07) : MeterStyle.line.opacity(0.30), in: border)
+            .overlay { border.strokeBorder(active ? MeterStyle.vermilion : MeterStyle.line, lineWidth: active ? 1.5 : 1) }
             .contentShape(border)
         }
         .buttonStyle(.plain)

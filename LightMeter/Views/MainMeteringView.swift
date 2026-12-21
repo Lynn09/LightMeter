@@ -199,9 +199,12 @@ struct MainMeteringView: View {
                             Button { simulationEnabled.toggle() } label: {
                                 Text(simulationEnabled ? (profile == "kodak_ektachrome_100" ? String(localized: "近似") : String(localized: "模拟")) : String(localized: "原色"))
                                     .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(simulationEnabled ? MeterStyle.amber : MeterStyle.paper)
+                                    .foregroundStyle(simulationEnabled ? MeterStyle.paperWhite : MeterStyle.paper)
                                     .frame(width: 50, height: 32)
                                     .background(MeterStyle.glass, in: Capsule())
+                                    .overlay {
+                                        if simulationEnabled { Capsule().strokeBorder(MeterStyle.vermilion, lineWidth: 1) }
+                                    }
                                     .frame(height: 44, alignment: .top)
                                     .contentShape(Rectangle())
                             }
@@ -291,7 +294,7 @@ struct MainMeteringView: View {
                 .frame(minWidth: MeterStyle.target, minHeight: MeterStyle.target)
                 .foregroundStyle(active ? MeterStyle.paper : MeterStyle.secondary)
                 .overlay(alignment: .bottom) {
-                    if active { Rectangle().fill(MeterStyle.amber).frame(width: 16, height: 2) }
+                    if active { Capsule().fill(MeterStyle.vermilion).frame(width: 14, height: 2) }
                 }
         }
         .buttonStyle(.plain)
@@ -309,12 +312,12 @@ struct MainMeteringView: View {
                     } label: {
                         VStack(spacing: 4) {
                             RoundedRectangle(cornerRadius: 2)
-                                .stroke(lineWidth: 1.3)
+                                .stroke(active ? MeterStyle.vermilion : MeterStyle.secondary, lineWidth: 1.3)
                                 .frame(width: 24, height: 24 * format.aspect(portrait: true))
                                 .frame(height: 24)
                             Text(format.rawValue).font(MeterStyle.label)
                         }
-                        .foregroundStyle(active ? MeterStyle.amber : MeterStyle.secondary)
+                        .foregroundStyle(active ? MeterStyle.paperWhite : MeterStyle.secondary)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .contentShape(Rectangle())
                     }
@@ -331,8 +334,11 @@ struct MainMeteringView: View {
             }
             HStack {
                 Button("原生取景") { framing = false }
-                    .foregroundStyle(framing ? MeterStyle.paper : MeterStyle.amber)
+                    .foregroundStyle(framing ? MeterStyle.paper : MeterStyle.paperWhite)
                     .frame(minHeight: 44)
+                    .overlay(alignment: .bottom) {
+                        if !framing { Capsule().fill(MeterStyle.vermilion).frame(width: 14, height: 2).padding(.bottom, 6) }
+                    }
                 Spacer()
                 if framing && !cameraManager.lenses.isEmpty {
                     Menu {
@@ -347,7 +353,7 @@ struct MainMeteringView: View {
                     Spacer()
                 }
                 Button("完成") { expandedControl = nil }
-                    .frame(minWidth: 44, minHeight: 44).foregroundStyle(MeterStyle.amber)
+                    .frame(minWidth: 44, minHeight: 44).foregroundStyle(MeterStyle.paperWhite)
             }
             .font(.subheadline.weight(.medium))
             .padding(.horizontal, MeterStyle.inset)
@@ -366,6 +372,7 @@ struct MainMeteringView: View {
                     Button { toggle(.finder) } label: {
                         HStack(spacing: 5) {
                             Image(systemName: expandedControl == .finder ? "chevron.down" : "viewfinder")
+                                .foregroundStyle(expandedControl == .finder ? MeterStyle.vermilion : MeterStyle.paper)
                             if framing {
                                 VStack(spacing: 1) {
                                     Text("\(gate.rawValue) · \(focalLength) mm")
@@ -376,7 +383,7 @@ struct MainMeteringView: View {
                             } else { Text("画幅") }
                         }
                         .font(MeterStyle.label).lineLimit(1).minimumScaleFactor(0.7)
-                        .foregroundStyle(expandedControl == .finder ? MeterStyle.amber : MeterStyle.paper)
+                        .foregroundStyle(expandedControl == .finder ? MeterStyle.paperWhite : MeterStyle.paper)
                         .frame(minWidth: 48, minHeight: MeterStyle.target)
                         .contentShape(Rectangle())
                     }
@@ -440,7 +447,7 @@ struct MainMeteringView: View {
         }
         .foregroundStyle(MeterStyle.paper)
         .background(MeterStyle.body.ignoresSafeArea())
-        .tint(MeterStyle.amber)
+        .tint(MeterStyle.paperWhite)
         .onAppear { cameraManager.setHDEnabled(hdEnabled) }
         .onChange(of: hdEnabled) { cameraManager.setHDEnabled($0) }
         .task { await history.load() }
@@ -509,7 +516,7 @@ struct MainMeteringView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "circle.lefthalf.filled")
-                    .foregroundStyle(assistMode == .off ? MeterStyle.paper : MeterStyle.amber)
+                    .foregroundStyle(assistMode == .off ? MeterStyle.paper : MeterStyle.vermilion)
                 switch assistMode {
                 case .off: Text("曝光辅助")
                 case .warnings: Text("蓝 ≤5% · 斜纹 ≥95%")
@@ -549,12 +556,12 @@ struct MainMeteringView: View {
         } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: 3)
-                    .strokeBorder(lineWidth: 1.5)
+                    .strokeBorder(selected ? MeterStyle.vermilion : MeterStyle.paper, lineWidth: 1.5)
                     .frame(width: 24, height: 18)
                 Image(systemName: symbol)
                     .font(.system(size: method == .spot ? 6 : 11, weight: .medium))
             }
-            .foregroundStyle(selected ? MeterStyle.amber : MeterStyle.paper)
+            .foregroundStyle(selected ? MeterStyle.paperWhite : MeterStyle.paper)
             .frame(width: 44, height: 44)
             .background(MeterStyle.paper.opacity(selected ? 0.10 : 0), in: Capsule())
             .contentShape(Rectangle())
@@ -707,13 +714,12 @@ struct MainMeteringView: View {
                             measure(at: CGPoint(x: 0.5, y: 0.5))
                         }
                     } label: {
-                        Circle().fill(cameraManager.isMetering || spotStill != nil ? MeterStyle.amber : MeterStyle.paper)
-                            .padding(5).overlay(Circle().strokeBorder(MeterStyle.paper, lineWidth: 1.5))
+                        ShutterKnob(active: cameraManager.isMetering || spotStill != nil)
                             .frame(width: 60, height: 60)
                     }
                     .overlay {
                         if spotStill != nil {
-                            Image(systemName: "play.fill").foregroundStyle(.black).allowsHitTesting(false)
+                            Image(systemName: "play.fill").foregroundStyle(MeterStyle.paperWhite).allowsHitTesting(false)
                         }
                     }
                     .accessibilityLabel(spotStill != nil ? String(localized: "继续取景") : savePhoto ? String(localized: "测光并拍照") : String(localized: "中央测光"))
@@ -763,7 +769,7 @@ struct MainMeteringView: View {
                 }
             } label: {
                 Image(systemName: needsZoneReading ? "lock.open" : "lock.fill")
-                    .foregroundStyle(needsZoneReading ? MeterStyle.paper : MeterStyle.amber)
+                    .foregroundStyle(needsZoneReading ? MeterStyle.paper : MeterStyle.vermilion)
                     .frame(width: 44, height: 44)
                     .background(.white.opacity(0.12), in: Circle())
             }

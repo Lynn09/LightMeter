@@ -8,7 +8,7 @@ struct CenterRangefinderView: View {
             Rectangle().frame(width: 28, height: 2)
             Rectangle().frame(width: 2, height: 28)
         }
-        .foregroundStyle(isLocked ? MeterStyle.amber : MeterStyle.paper)
+        .foregroundStyle(isLocked ? MeterStyle.vermilion : MeterStyle.paper)
         .shadow(color: .black.opacity(0.8), radius: 2, y: 1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -21,7 +21,7 @@ struct DistanceControls: View {
     let isSupported: Bool
     let onToggleLock: () -> Void
 
-    private var tint: Color { reading.isLocked ? MeterStyle.amber : MeterStyle.paper }
+    private var tint: Color { reading.isLocked ? MeterStyle.paperWhite : MeterStyle.paper }
     private var distanceText: String {
         DistanceDisplay().string(reading.meters)
     }
@@ -49,6 +49,9 @@ struct DistanceControls: View {
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
                     .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay {
+                        if reading.isLocked { RoundedRectangle(cornerRadius: 8).strokeBorder(MeterStyle.vermilion, lineWidth: 1.5) }
+                    }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

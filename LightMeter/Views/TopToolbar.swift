@@ -20,7 +20,7 @@ struct TopToolbar: View {
                             Text(calibration.displayRange(for: currentFilm))
                             if let lockedDistance {
                                 Label(DistanceDisplay().string(lockedDistance), systemImage: "lock.fill")
-                                    .foregroundStyle(MeterStyle.amber)
+                                    .foregroundStyle(MeterStyle.paperWhite)
                                     .accessibilityLabel(String(localized: "距离已锁定 \(DistanceDisplay().string(lockedDistance))"))
                             }
                         }

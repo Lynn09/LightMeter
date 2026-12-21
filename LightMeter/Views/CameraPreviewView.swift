@@ -80,12 +80,18 @@ struct CameraPreviewView: View {
                 if mode == .metering && frozen == nil {
                     meteringPointsOverlay(in: geometry)
                 } else if mode == .spot {
-                    SpotCorners()
-                        .stroke(isMetering ? MeterStyle.amber : MeterStyle.paper, lineWidth: 1.7)
-                        .frame(width: 46, height: 46)
-                        .shadow(radius: 2)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    ZStack {
+                        SpotCorners()
+                            .stroke(isMetering ? MeterStyle.vermilion : MeterStyle.paper, lineWidth: 1.5)
+                            .frame(width: 46, height: 46)
+                        // Single central aiming point.
+                        Circle()
+                            .fill(MeterStyle.vermilion)
+                            .frame(width: 4, height: 4)
+                    }
+                    .shadow(color: .black.opacity(0.6), radius: 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 } else if mode == .rangefinder {
                     CenterRangefinderView(isLocked: isDistanceLocked)
                 }

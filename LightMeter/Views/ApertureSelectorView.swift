@@ -20,7 +20,7 @@ struct ExposureDial: View {
             let width = geometry.size.width
             let position = indexPosition(for: translation)
             ZStack {
-                Rectangle().fill(MeterStyle.amber)
+                Capsule().fill(MeterStyle.vermilion)
                     .frame(width: 14, height: 2)
                     .offset(y: 21)
                     .accessibilityHidden(true)
@@ -35,7 +35,7 @@ struct ExposureDial: View {
                                 .font(.subheadline.weight(.medium).monospacedDigit())
                                 .lineLimit(1).minimumScaleFactor(0.65)
                                 .scaleEffect(centered ? 1.12 : 0.95)
-                                .foregroundStyle(centered ? MeterStyle.amber : MeterStyle.paper)
+                                .foregroundStyle(centered ? MeterStyle.paperWhite : MeterStyle.paper.opacity(0.72))
                                 .frame(width: step, height: 48)
                                 .contentShape(Rectangle())
                         }

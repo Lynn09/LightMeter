@@ -24,6 +24,7 @@ struct MainMeteringView: View {
 
     private typealias Still = (frame: ZoneFrame, image: CGImage)
     @State private var zoneStill: Still?
+    @State private var multiStill: Still?
     @State private var spotStill: Still?
     @State private var savedIDs: [ViewfinderMode: UUID] = [:]
     @StateObject private var history = ReadingHistory()
@@ -31,6 +32,7 @@ struct MainMeteringView: View {
     @AppStorage("meter.savePhoto") private var savePhoto = true
     private var frozen: Still? {
         switch viewModel.mode {
+        case .metering: return multiStill
         case .spot: return spotStill
         case .zones: return zoneStill
         default: return nil
@@ -78,7 +80,7 @@ struct MainMeteringView: View {
     @AppStorage("finder.lens") private var preferredLens = ""
     private static let focalLengths = [21, 24, 28, 35, 40, 45, 50, 55, 75, 80, 85, 90, 105, 135, 150, 200]
     private var finderLocked: Bool {
-        spotStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty ||
+        spotStill != nil || multiStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty ||
             history.saving || cameraManager.isMetering
     }
     private var gate: FilmGate {
@@ -115,6 +117,7 @@ struct MainMeteringView: View {
                         else { measure(at: location) }
                     },
                     onPointTap: { point in
+                        guard !cameraManager.isMetering else { return }
                         expandedControl = nil
                         viewModel.selectPoint(id: point.id)
                     },
@@ -551,6 +554,8 @@ struct MainMeteringView: View {
                 } else if viewModel.meteringPoints.isEmpty {
                     Text(viewModel.activeMethod == .spot
                          ? (savePhoto ? (simulationKey == nil ? "中央测光并拍照 · 原色预览" : "中央测光并拍照 · 胶片模拟") : "仅测光 · 瞄准中央方框") : "轻点画面添加测光点")
+                } else if multiStill != nil && viewModel.mode == .metering {
+                    Text("构图已定格 · 点左下方继续取景")
                 } else if spotStill != nil && viewModel.mode == .spot {
                     Text("已定格 · 点击中央键继续取景")
                 } else if let low = viewModel.meteringPoints.map(\.ev).min(),
@@ -616,16 +621,29 @@ struct MainMeteringView: View {
                 HStack {
                     Button {
                         if viewModel.mode == .metering && !viewModel.meteringPoints.isEmpty {
-                            saveReading()
-                            clearScene()
+                            if multiStill != nil {
+                                multiStill = nil
+                                savedIDs[.metering] = nil
+                                viewModel.meteringPoints.removeAll()
+                                viewModel.resetToAutoExposure()
+                            } else if savePhoto {
+                                captureMultiPoint()
+                            } else {
+                                saveReading()
+                                clearScene()
+                            }
                         } else {
                             showHistory = true
                         }
                     } label: {
                         VStack(spacing: 2) {
-                            Image(systemName: "photo.stack")
-                            Text(viewModel.mode == .metering && !viewModel.meteringPoints.isEmpty
-                                 ? "保存参数" : "测光记录").font(.caption)
+                            if viewModel.mode == .metering && !viewModel.meteringPoints.isEmpty {
+                                Image(systemName: multiStill != nil ? "play.fill" : savePhoto ? "camera.fill" : "tray.and.arrow.down")
+                                Text(multiStill != nil ? "继续取景" : savePhoto ? "测光并拍照" : "保存参数").font(.caption)
+                            } else {
+                                Image(systemName: "photo.stack")
+                                Text("测光记录").font(.caption)
+                            }
                         }
                         .frame(minWidth: 60, minHeight: 44)
                     }
@@ -670,6 +688,7 @@ struct MainMeteringView: View {
                         Text("\(viewModel.strategy.rawValue) · \(viewModel.meteringPoints.count) 点 ⌄")
                             .font(.subheadline).frame(minHeight: 44)
                     }
+                    .disabled(cameraManager.isMetering || multiStill != nil)
                 }
             }
             .buttonStyle(.plain)
@@ -726,6 +745,7 @@ struct MainMeteringView: View {
         selectedZone = nil
         spotStill = nil
         zoneStill = nil
+        multiStill = nil
         savedIDs.removeAll()
         cameraManager.cancelMetering()
         if cameraManager.rangefinder.isLocked { cameraManager.toggleDistanceLock() }
@@ -745,7 +765,7 @@ struct MainMeteringView: View {
                     }
                     Toggle("测光并拍照", isOn: $savePhoto)
                 } footer: {
-                    Text("单点测光或分区锁定时，自动保存当前取景效果和参数到本机。关闭后仅测光。手动多点需单独保存参数。")
+                    Text("单点测光或分区锁定时自动保存。多点测光时，选好构图后点「测光并拍照」保存一张。关闭后不留图，多点仍可保存参数。")
                 }
                 .meterSection()
                 Section("胶片") {
@@ -805,7 +825,7 @@ struct MainMeteringView: View {
                         }
                     }
                     .disabled(finderLocked)
-                    if spotStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty {
+                    if spotStill != nil || multiStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty {
                         Button("清空当前测光并调整取景") { clearScene() }
                     }
                 }
@@ -862,8 +882,19 @@ struct MainMeteringView: View {
         history.save(record, photo: photo)
     }
 
+    private func captureMultiPoint() {
+        Task {
+            guard viewModel.mode == .metering, multiStill == nil, !history.saving,
+                  !viewModel.meteringPoints.isEmpty, let capture = await cameraManager.captureComposition(),
+                  viewModel.mode == .metering, scenePhase == .active, !viewModel.meteringPoints.isEmpty else { return }
+            multiStill = capture
+            saveReading(still: capture)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+    }
+
     private func measure(at location: CGPoint) {
-        guard viewModel.canAddMeteringPoint, !cameraManager.isMetering, !history.saving else { return }
+        guard !showingFrozen, viewModel.canAddMeteringPoint, !cameraManager.isMetering, !history.saving else { return }
         let mode = viewModel.mode
         let includePhoto = mode == .spot && savePhoto
         Task {

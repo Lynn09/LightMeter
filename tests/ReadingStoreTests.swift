@@ -88,6 +88,7 @@ import ImageIO
         let afterFailure = try await store.load()
         precondition(afterFailure.count == 1 && !fm.fileExists(atPath: root.appendingPathComponent(new.id.uuidString).path))
         let saved = try await store.save(new, photo: photo)
+        let originalJPEG = try Data(contentsOf: root.appendingPathComponent(new.id.uuidString + "/photo.jpg"))
         precondition(saved.hasPhoto == true)
         let full = try await store.image(new.id)
         precondition(full?.width == 512 && full?.height == 384)
@@ -99,12 +100,14 @@ import ImageIO
         bulb.ndStops = 6
         bulb.simulationKey = "kodak_portra_400"
         try await store.save(bulb)
+        try await store.save(bulb)
         let updated = try await store.load()
         precondition(updated[0].simulationKey == nil)
         precondition(updated.count == 2 && updated[0].id == new.id && updated[0].hasPhoto == true)
         precondition(updated[0].ndStops == 6 && updated[0].rollName == "Trip" && updated[0].frameLabel == "12A")
         try await store.updateLabels(legacy.id, rollName: " ", frameLabel: nil)
         let jpeg = try Data(contentsOf: root.appendingPathComponent(new.id.uuidString + "/photo.jpg"))
+        precondition(jpeg == originalJPEG)
         do {
             _ = try await store.importScan(new.id, data: Data([1,2,3]))
             fatalError("Corrupt scan accepted")

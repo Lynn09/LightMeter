@@ -76,7 +76,7 @@ struct CameraPreviewView: View {
                 }
 
                 // 测光点标记覆盖层
-                if mode == .metering {
+                if mode == .metering && frozen == nil {
                     meteringPointsOverlay(in: geometry)
                 } else if mode == .spot {
                     SpotCorners()

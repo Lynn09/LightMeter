@@ -621,6 +621,52 @@ final class CameraManager: NSObject, ObservableObject {
         meteringMessage = nil
     }
 
+    // Take the next composition frame without moving AE or adding another sample to the average.
+    func captureComposition() async -> (frame: ZoneFrame, image: CGImage)? {
+        guard !isMetering else { return nil }
+        guard isRunning, hasVideoFrames, let crop = viewToSensor() else {
+            meteringMessage = "相机尚未就绪，请稍后重试。"
+            return nil
+        }
+        isMetering = true
+        meteringMessage = nil
+        measurementGeneration += 1
+        let generation = measurementGeneration
+        let sessionID = frameLock.withLock {
+            spotSample = nil
+            spotRequest = generation
+            return sessionGeneration
+        }
+        defer {
+            frameLock.withLock {
+                if spotRequest == generation {
+                    spotRequest = nil
+                    spotSample = nil
+                }
+            }
+            if measurementGeneration == generation { isMetering = false }
+        }
+        for _ in 0..<50 {
+            do { try await Task.sleep(nanoseconds: 10_000_000) } catch { return nil }
+            guard generation == measurementGeneration else { return nil }
+            guard isRunning, crop == viewToSensor(),
+                  frameLock.withLock({ sessionID == sessionGeneration }) else { break }
+            guard let sample = frameLock.withLock({ spotSample }),
+                  sample.timing.isCurrent(generation: sessionID, now: ProcessInfo.processInfo.systemUptime, maxAge: 0.3)
+            else { continue }
+            let exposure = sample.exposure
+            guard let raw = ExposureCalculator.ev100(aperture: exposure.aperture, duration: exposure.duration,
+                                                      iso: exposure.iso) else { continue }
+            let reading = ZoneMeteringReading(cells: [], rawEV100: raw,
+                ev100: raw + Self.calibration(for: exposure.cameraID), cameraID: exposure.cameraID,
+                isStable: !exposure.isAdjusting, time: sample.timing.deliveredAt)
+            let frame = ZoneFrame(reading: reading, buffer: sample.buffer, viewToSensor: crop, timing: sample.timing)
+            if let image = frame.snapshot() { return (frame, image) }
+        }
+        meteringMessage = "未能定格构图，测光点已保留，请重试。"
+        return nil
+    }
+
     func meter(at point: CGPoint) async -> CameraMeteringReading? {
         await meteredFrame(at: point)?.reading
     }

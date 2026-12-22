@@ -16,7 +16,6 @@
 "%lld 条" = "Readings · %lld";
 "%lld 档" = "%lld stops";
 "1 档" = "1 stop";
-"Velvia 50 暂无对应配置，保持原色预览。Ektachrome 100 乳剂版本未核实，界面标记为近似模拟。" = "Velvia 50 has no matching profile and stays in original color. Ektachrome 100 is marked as an approximation until its emulsion version is verified.";
 "ISO %lld，宽容度 %@，%@" = "ISO %lld, exposure latitude %@, %@";
 "LiDAR 暂不可用，已恢复普通相机" = "LiDAR unavailable. Using the standard camera.";
 "LiDAR 测距暂不可用" = "LiDAR is temporarily unavailable";
@@ -187,6 +186,7 @@
 "曝光辅助" = "Assist";
 "最近高清尺寸" = "Last HD resolution";
 "未加载本地色表 · 原色预览" = "No local LUT loaded · Original color preview";
+"未内置色表的胶片（如 Velvia 50 及当前暂未纳入的 Ektachrome 100）保持原色预览。" = "Film stocks without a bundled LUT (such as Velvia 50 and currently excluded Ektachrome 100) stay in original color.";
 "未知" = "Unknown";
 "未能保存备注" = "Couldn’t save notes";
 "未能保存这次测光。请检查剩余空间后重试。" = "Couldn’t save this reading. Check available storage and try again.";

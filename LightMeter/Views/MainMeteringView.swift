@@ -1077,7 +1077,7 @@ private struct FilmSimulationLicenseView: View {
         List {
             Section("实验性 Beta 范围") {
                 Text("本 Beta 构建包含实验性本机 3D LUT 胶片色彩模拟、颗粒、高光光晕与个人冲扫校正。效果仅用于取景预览与新保存的照片，不改变测光读数。正式生产版本在取得完整分发授权前不包含该功能及色表资源。")
-                Text("Velvia 50 暂无对应配置，保持原色预览。Ektachrome 100 乳剂版本未核实，界面标记为近似模拟。")
+                Text("未内置色表的胶片（如 Velvia 50 及当前暂未纳入的 Ektachrome 100）保持原色预览。")
             }
             .meterSection()
             Section("来源与署名") {

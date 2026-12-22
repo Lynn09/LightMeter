@@ -16,6 +16,7 @@
 "%lld 条" = "Readings · %lld";
 "%lld 档" = "%lld stops";
 "1 档" = "1 stop";
+"Velvia 50 暂无对应配置，保持原色预览。Ektachrome 100 乳剂版本未核实，界面标记为近似模拟。" = "Velvia 50 has no matching profile and stays in original color. Ektachrome 100 is marked as an approximation until its emulsion version is verified.";
 "ISO %lld，宽容度 %@，%@" = "ISO %lld, exposure latitude %@, %@";
 "LiDAR 暂不可用，已恢复普通相机" = "LiDAR unavailable. Using the standard camera.";
 "LiDAR 测距暂不可用" = "LiDAR is temporarily unavailable";
@@ -23,6 +24,8 @@
 "ND 与长曝光" = "ND & Long Exposure";
 "ND 减光" = "ND filter";
 "Zone 亮度比参考" = "Zone luminance ratios";
+"上游胶片配置及派生 3D LUT 参考 CC BY-SA 4.0 许可条款与上游专门许可说明。外测或公开发布前须确认相应分发授权及署名义务。" = "Upstream film profiles and derived 3D LUTs are referenced under CC BY-SA 4.0 and the upstream special license terms. Confirm distribution authorization and attribution obligations before external or public release.";
+"上游项目：Spektrafilm" = "Upstream Project: Spektrafilm";
 "不补偿" = "Off";
 "严重过热" = "Critical";
 "个人冲扫校正" = "Scan Corrections";
@@ -112,6 +115,7 @@
 "完全自愿，单次付款，不会续费。所有功能都可以免费使用。" = "One optional payment. No renewal. All features are free.";
 "完成" = "Done";
 "实时测距" = "Live distance";
+"实验性 Beta 范围" = "Experimental Beta Scope";
 "富士参考（含校色滤镜）：4 秒 5M +⅓ 档，8 秒 7.5M +½ 档，16 秒 10M +⅔ 档，32 秒 12.5M +1 档。请手动选择补偿。" = "Fujifilm guide with color correction filters. At 4 s use 5M and +⅓ stop, 8 s 7.5M and +½ stop, 16 s 10M and +⅔ stop, 32 s 12.5M and +1 stop. Set the correction manually.";
 "富士参考：1/4000 至 128 秒无需补偿。4 分钟配 2.5G 滤镜增加 ⅓ 档。请手动选择补偿。" = "Fujifilm recommends no correction from 1/4000 s to 128 s. At 4 minutes, use a 2.5G filter and add ⅓ stop. Set the correction manually.";
 "对准主体测距" = "Aim at the subject to measure distance";
@@ -191,6 +195,8 @@
 "未能定格构图，测光点已保留，请重试。" = "Could not freeze the frame. Your readings are safe. Try again.";
 "未运行" = "Stopped";
 "构图已定格 · 点左下方继续取景" = "Held · Tap bottom left to resume";
+"本 Beta 构建包含实验性本机 3D LUT 胶片色彩模拟、颗粒、高光光晕与个人冲扫校正。效果仅用于取景预览与新保存的照片，不改变测光读数。正式生产版本在取得完整分发授权前不包含该功能及色表资源。" = "This beta build includes experimental on-device 3D LUT film simulation, grain, halation and per-film scan corrections. Effects apply only to the preview and newly saved photos without changing exposure metering. Production releases exclude this feature and its LUT resources until distribution authorization is confirmed.";
+"来源与署名" = "Attribution & License";
 "查看照片" = "View photo";
 "校准" = "Calibrate";
 "校准后 EV100" = "Calibrated EV100";
@@ -279,6 +285,8 @@
 "胶片标定 · %@" = "Film calibration · %@";
 "胶片标定、偏好和拍摄记录保存在本机。系统备份可能包含这些数据和照片，具体取决于设备设置。删除 App 会移除本机应用数据。latent 不上传照片或记录，也不进行广告追踪。" = "Film calibration, preferences and readings stay on your device. Device backups may include this data and your photos, depending on your settings. Deleting the app removes its local data. latent does not upload photos or readings or track you for advertising.";
 "胶片模拟" = "Film Simulation";
+"胶片模拟 3D LUT 参考 Andrea Volpato 的 Spektrafilm（提交 3bb2c2d），由桌面脚本离线烘焙为 33³ sRGB 查表数据，未在 iOS 应用内复制或链接上游 GPLv3 Python 源码。" = "Film simulation 3D LUTs reference Spektrafilm by Andrea Volpato (commit 3bb2c2d), baked offline into 33³ sRGB tables. No upstream GPLv3 Python code is copied or linked in the iOS app.";
+"胶片模拟与许可" = "Film Simulation & Licenses";
 "胶片模拟 · " = "Film simulation · ";
 "胶片画幅" = "Film Format";
 "胶片预设" = "Film presets";
@@ -296,6 +304,7 @@
 "记录及其他" = "Readings & other";
 "记录这张并返回" = "Save and return";
 "试试其他卷名、张号或胶片名。" = "Try another roll name, frame number, or film stock.";
+"许可正文：CC BY-SA 4.0" = "License: CC BY-SA 4.0";
 "请使用 B 门" = "Use Bulb mode";
 "请在相同光线下对准同一块灰卡测光，再填入参考测光表的 ISO 100 EV。校准按手机镜头保存。" = "Meter the same gray card in the same light, then enter the reference meter’s EV at ISO 100. Calibration is saved per phone lens.";
 "请我喝杯咖啡" = "Buy Me a Coffee";

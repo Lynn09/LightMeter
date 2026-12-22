@@ -25,7 +25,7 @@ enum FilmRenderer {
 
     static func render(_ source: CGImage, key: String, compensation: Double,
                        effects: FilmEffects = FilmEffects()) -> CGImage? {
-        #if DEBUG
+        #if DEBUG || SPEKTRAFILM_BETA
         guard let data = cube(key), compensation.isFinite else { return nil }
         var image = CIImage(cgImage: source)
         if compensation != 0 {
@@ -67,14 +67,14 @@ enum FilmRenderer {
     }
 
     private static func cube(_ key: String) -> Data? {
-        #if DEBUG
+        #if DEBUG || SPEKTRAFILM_BETA
         return cubes[key]
         #else
         return nil
         #endif
     }
 
-    #if DEBUG
+    #if DEBUG || SPEKTRAFILM_BETA
     // A fixed monochrome noise tile keeps live, frozen and saved frames in phase.
     private static let noise: CIImage = {
         let side = 512
@@ -137,12 +137,21 @@ enum FilmRenderer {
     }()
 
     private static func load(_ key: String) -> Data? {
+        let url: URL
         #if FILM_RENDERER_TEST
-        let documents = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        #if SPEKTRAFILM_BETA
+        url = root.appendingPathComponent("BetaLUT").appendingPathComponent(key + ".bin")
+        #else
+        url = root.appendingPathComponent("LocalLUT").appendingPathComponent(key + ".bin")
+        #endif
+        #elseif SPEKTRAFILM_BETA
+        guard let bundled = Bundle.main.url(forResource: key, withExtension: "bin", subdirectory: "BetaLUT") else { return nil }
+        url = bundled
         #else
         guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+        url = documents.appendingPathComponent("LocalLUT").appendingPathComponent(key + ".bin")
         #endif
-        let url = documents.appendingPathComponent("LocalLUT").appendingPathComponent(key + ".bin")
         let count = dimension * dimension * dimension * 4 * MemoryLayout<Float>.size
         guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? file.close() }

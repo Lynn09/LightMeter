@@ -1,6 +1,6 @@
 # latent · English beta listing
 
-[简体中文测试说明](TestFlight.md) · [English privacy policy](privacy-en.html) · [简体中文隐私政策](privacy.html)
+[简体中文测试说明](TestFlight.md) · [English privacy policy](privacy-en.html) · [简体中文隐私政策](privacy.html) · [1.0 (2) SpektraFilm Beta prep & test notes](TestFlight-SpektraFilm-Beta.md)
 
 ## Beta App Description (Copy-Pasteable)
 

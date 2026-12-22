@@ -69,7 +69,7 @@ struct MainMeteringView: View {
     }
 
     private func loadProfiles() async {
-        #if DEBUG
+        #if DEBUG || SPEKTRAFILM_BETA
         let keys = FilmPreset.allPresets.compactMap(\.simulationProfile)
         localProfiles = await Task.detached(priority: .userInitiated) {
             Set(keys.filter { FilmRenderer.available($0) })
@@ -831,7 +831,7 @@ struct MainMeteringView: View {
                                 .font(MeterStyle.label).foregroundStyle(MeterStyle.secondary)
                         }
                     }
-                    #if DEBUG
+                    #if DEBUG || SPEKTRAFILM_BETA
                     if let key = viewModel.selectedFilm.simulationProfile, localProfiles.contains(key) {
                         Toggle("胶片模拟", isOn: $simulationEnabled)
                         if simulationEnabled {
@@ -900,6 +900,9 @@ struct MainMeteringView: View {
                     }
                     #endif
                     NavigationLink("隐私与测试反馈") { FeedbackView() }
+                    #if SPEKTRAFILM_BETA
+                    NavigationLink("胶片模拟与许可") { FilmSimulationLicenseView() }
+                    #endif
                     NavigationLink {
                         CoffeeSupportView(store: coffee)
                     } label: {
@@ -1067,6 +1070,33 @@ private struct FeedbackView: View {
         .navigationTitle("隐私与测试反馈")
     }
 }
+
+#if SPEKTRAFILM_BETA
+private struct FilmSimulationLicenseView: View {
+    var body: some View {
+        List {
+            Section("实验性 Beta 范围") {
+                Text("本 Beta 构建包含实验性本机 3D LUT 胶片色彩模拟、颗粒、高光光晕与个人冲扫校正。效果仅用于取景预览与新保存的照片，不改变测光读数。正式生产版本在取得完整分发授权前不包含该功能及色表资源。")
+                Text("Velvia 50 暂无对应配置，保持原色预览。Ektachrome 100 乳剂版本未核实，界面标记为近似模拟。")
+            }
+            .meterSection()
+            Section("来源与署名") {
+                Text("胶片模拟 3D LUT 参考 Andrea Volpato 的 Spektrafilm（提交 3bb2c2d），由桌面脚本离线烘焙为 33³ sRGB 查表数据，未在 iOS 应用内复制或链接上游 GPLv3 Python 源码。")
+                Text("上游胶片配置及派生 3D LUT 参考 CC BY-SA 4.0 许可条款与上游专门许可说明。外测或公开发布前须确认相应分发授权及署名义务。")
+                if let repo = URL(string: "https://github.com/andreavolpato/spektrafilm") {
+                    Link("上游项目：Spektrafilm", destination: repo)
+                }
+                if let license = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/") {
+                    Link("许可正文：CC BY-SA 4.0", destination: license)
+                }
+            }
+            .meterSection()
+        }
+        .meterForm()
+        .navigationTitle("胶片模拟与许可")
+    }
+}
+#endif
 
 private struct FinderLayout: Layout {
     let ratio: CGFloat?

@@ -1,6 +1,6 @@
 # latent 首轮测试发行包
 
-[English beta copy](TestFlight-en.md) · [简体中文隐私政策](privacy.html) · [English privacy policy](privacy-en.html)
+[English beta copy](TestFlight-en.md) · [简体中文隐私政策](privacy.html) · [English privacy policy](privacy-en.html) · [1.0 (2) SpektraFilm 本地 Beta 准备与测试说明](TestFlight-SpektraFilm-Beta.md)
 
 ## App Store Connect 简体中文文案
 

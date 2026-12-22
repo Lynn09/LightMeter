@@ -1,6 +1,10 @@
 name: LightMeter
 options:
   xcodeVersion: "27.0"
+configs:
+  Debug: debug
+  Beta: release
+  Release: release
 targets:
   LightMeter:
     type: application
@@ -23,10 +27,16 @@ targets:
         # iPhone 16 Pro 优化
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         SUPPORTS_MACCATALYST: NO
+      configs:
+        Beta:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: SPEKTRAFILM_BETA
+          SPEKTRAFILM_BETA_LUT_DIR: ""
     info:
       path: LightMeter/Info.plist
       properties:
         CFBundleDisplayName: latent
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "2"
         NSCameraUsageDescription: "latent 使用相机取景、测光，并在支持的设备上测距。开启「测光并拍照」后，App 会在本机保存取景照片，供你与冲扫照片对比。App 不上传照片，也不写入相册。"
         UILaunchScreen: {}
         UIApplicationSceneManifest:

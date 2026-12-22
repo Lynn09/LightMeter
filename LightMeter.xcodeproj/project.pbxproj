@@ -316,16 +316,15 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = J5ZD6MG7TR;
+				DEVELOPMENT_TEAM = 3YS5KR6PYW;
 				INFOPLIST_FILE = LightMeter/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.LightMeter;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lyn.lightmeter.beta;
 				PRODUCT_NAME = LightMeter;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -456,16 +455,15 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = J5ZD6MG7TR;
+				DEVELOPMENT_TEAM = 3YS5KR6PYW;
 				INFOPLIST_FILE = LightMeter/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.yourname.LightMeter;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lyn.lightmeter.beta;
 				PRODUCT_NAME = LightMeter;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;

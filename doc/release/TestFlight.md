@@ -45,7 +45,7 @@ latent 帮助胶片摄影师在拍摄前选择曝光参数、预览取景构图�
 
 ### Beta 审核备注（可直接粘贴）
 
-No account or sign-in is required. Allow camera access on a physical iPhone. Tap the grid icon at the lower right, wait for exposure to settle, and tap the lock to freeze the measured frame. Tap again to resume. LiDAR is optional and used for distance measurement only. Exposure readings are estimates. When Also Save HD Photo is enabled in Film & Gear, supported cameras save an additional local HD still alongside the viewfinder frame. In a saved record with a viewfinder photo, use the system photo picker to import scans. Each selected image is stored as a local JPEG copy with its own alignment settings. Swipe to remove a copy or delete the record and its attachments. Neither action changes the originals. The app does not upload photos or records. Device backups may include local data. Optional one-time developer tips are available in Settings under 请我喝杯咖啡 (sandbox only in TestFlight; no functionality requires payment).
+No account or sign-in is required. Allow camera access on a physical iPhone. Tap the grid icon at the lower right, wait for exposure to settle, and tap the lock to freeze the measured frame. Tap again to resume. LiDAR is optional and used for distance measurement only. Exposure readings are estimates. When Also Save HD Photo is enabled in Film & Gear, supported cameras save an additional local HD still alongside the viewfinder frame. In a saved record with a viewfinder photo, use the system photo picker to import scans. Each selected image is stored as a local JPEG copy with its own alignment settings. Swipe to remove a copy or delete the record and its attachments. Neither action changes the originals. The app does not upload photos or records. Device backups may include local data. Optional one-time developer tips are located under Film & Gear > About latent > Buy Me a Coffee (tip products are not yet verified and availability is not guaranteed; no functionality requires payment).
 
 ### App Store Connect 隐私核对清单
 
@@ -59,7 +59,6 @@ No account or sign-in is required. Allow camera access on a physical iPhone. Tap
 - 常规 Release 不包含相机诊断面板和本地研究用胶片模拟色表。胶片曝光预设仍可用。不要邀请外测用户验证 Debug 专属功能。
 - 增加高清附件测试。打开「另存高清照片」，拍摄后查看静帧与高清照片、尺寸和时间差。若设备只保留静帧，请记录镜头和机型。
 - [自愿赞助](coffee.md)使用单次消耗型内购。提交前核对商品配置与沙盒状态。若本轮未配置商品，建议在外测构建中关闭赞助入口。
-- 可按实际构建补充审核备注。Optional one-time developer tips are available in Settings under 请我喝杯咖啡. No functionality requires payment.
 
 ## 提交前核对
 

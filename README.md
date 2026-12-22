@@ -1,122 +1,72 @@
-# LightMeter - 胶片测光表
+# latent · Film Light Meter
 
-基于安塞尔·亚当斯区域曝光法（Zone System）的 iOS 胶片测光表应用，专为胶片摄影爱好者设计。
+**See the light before it develops.**
 
-## 功能特性
+latent (潜像) is an iPhone light meter for film photographers. Preview a composition, measure the contrast, and save the exposure you chose alongside a viewfinder photo. When your scans come back, slide between the two images to see which details made it onto film.
 
-- **实时取景测光**：使用手机摄像头实时取景，点击画面测光
-- **11区梯度条**：可视化展示 Zone 0-X，显示宽容度标记和测光点分布
-- **胶片预设**：支持 Velvia 50、Provia 100F、Ektachrome 等反转片
-- **曝光计算**：自动计算推荐光圈、快门、ISO 组合
+<p align="center">
+  <img src="ui-design/campaign/latent/ui/en/latent-ui-01.png" width="48%" alt="Spot meter with Provia 100F selected, showing f/8 at 1/60 second">
+  <img src="ui-design/campaign/latent/ui/en/latent-ui-04.png" width="48%" alt="Nine-zone reading of the same lake with a bright sky and shaded trees">
+</p>
 
-## 项目结构
+[English gallery](ui-design/campaign/latent/ui/en/README.md) · [中文界面](ui-design/campaign/latent/ui/README.md) · [Development roadmap](doc/roadmap/Backlog.md)
 
-```
-light-meter/
-├── LightMeter/              # 主项目代码
-│   ├── App/                 # 应用入口
-│   │   └── LightMeterApp.swift
-│   ├── Models/              # 数据模型
-│   │   ├── FilmPreset.swift
-│   │   ├── MeteringPoint.swift
-│   │   └── ExposureCalculator.swift
-│   ├── Views/               # 视图组件
-│   │   ├── MainMeteringView.swift
-│   │   ├── ZoneScaleView.swift
-│   │   ├── MeteringPointView.swift
-│   │   ├── FilmSelectorView.swift
-│   │   └── PointEditMenuView.swift
-│   ├── ViewModels/          # 视图模型
-│   │   └── MeteringViewModel.swift
-│   └── Resources/           # 资源文件
-│       └── Assets.xcassets
-├── features/                # Feature 详细文档
-├── design.md                # 产品设计文档
-├── design-tokens.md         # 设计令牌
-├── tasklist.md              # 开发任务清单
-└── README.md                # 本文件
-```
+The screenshots show native SwiftUI controls in the iOS simulator with a sample scene and readings. The project is in development. The Xcode scheme and source directory still use the name `LightMeter`.
 
-## 开发状态
+## From the first reading to the scan
 
-查看 [tasklist.md](tasklist.md) 了解当前开发进度。
+In the lake scene above, the sky reads **+2.4 EV** and the trees read **−2.2 EV**. That puts them 4.6 stops apart. Lock the frame and adjust exposure to see where each falls relative to your film’s latitude.
 
-查看 [features/](features/) 目录了解每个 Feature 的详细开发计划。
+1. **Frame the shot.** Choose 135, 645, 6×6, 6×7, or 4×5 and set your lens focal length. The iPhone’s available lenses limit the field of view. On supported devices, LiDAR also provides a distance reading.
+2. **Choose your film.** Set the exposure index (EI) for one of eight stocks. Adjust the highlight and shadow limits to reflect your own bracket tests and scans.
+3. **Measure the light.** Take a single spot reading, sample up to five spots in sequence, or meter 9, 16, or 25 regions of one frame. Lock the aperture or shutter speed to calculate the other setting.
+4. **Save a reference.** Turn on **Meter & Capture** to keep a viewfinder photo with the reading. For multiple spots, finish composing before saving. Roll and frame labels are optional.
+5. **Compare the results.** Open **Readings**, import one or more scans, and align each one independently. Drag the divider to compare the scan with your reference.
 
-## 设计要求
+For long exposures, enter the ND filter strength and any reciprocity correction recommended for your film. The Bulb timer tracks the exposure. You open and close the camera shutter yourself.
 
-- **平台**: iOS 16.0+
-- **语言**: Swift 5.9
-- **框架**: SwiftUI
-- **设备**: iPhone (Portrait only)
-- **主题**: Dark Mode only
+[Film selection](ui-design/campaign/latent/ui/en/latent-ui-02.png) · [Format and focal length](ui-design/campaign/latent/ui/en/latent-ui-03.png) · [ND and Bulb timer](ui-design/campaign/latent/ui/en/latent-ui-05.png)
 
-## 设计规范
+## Run the app
 
-详见 [design.md](design.md) 和 [design-tokens.md](design-tokens.md)。
-
-## 开发指南
-
-### 环境要求
-
-- Xcode 27+（iOS 27 SDK；本次使用 Xcode 27.1 / iOS 27.1 SDK 验证）
-- iOS 27 Simulator 或运行 iOS 27 的 iPhone，用于系统兼容性验证
-- 使用 Xcode 自带的 Swift 工具链，保留现有 Swift 5 语言模式
-
-### iOS 27 兼容性
-
-应用使用所选 Xcode 自带的最新 iOS SDK 构建，最低部署版本仍为 iOS 16.0。
-支持新系统不需要把最低部署版本提高到 iOS 27。Swift Package 的最低版本仍为 iOS 17。
-
-应用通过 `LightMeterApp` 的 SwiftUI `App` / `WindowGroup` 管理场景；
-Info.plist 不再引用项目中不存在的 UIKit `SceneDelegate`，并使用系统启动屏配置。
-`project.yml` 同步维护这些设置，重新生成工程时会保留。
-
-运行模拟器 Debug 和真机 Release 的无签名兼容性构建：
+The app targets **iOS 16 or later** and supports English and Simplified Chinese. Use Xcode on macOS. The separate [Swift package](Package.swift) targets iOS 17 and builds a library.
 
 ```bash
-bash scripts/check-ios27-compatibility.sh
-```
-
-构建检查不能替代设备测试。发布前需在 iOS 27 真机检查相机授权（允许及拒绝）、
-实时预览与点击测光、前后台切换、胶片选择及曝光调节。
-
-2026-10-26 验证结果：Xcode 27.1 / iOS 27.1 SDK 下，模拟器 Debug（arm64 / x86_64）
-和真机 Release（arm64）无签名构建均通过。本机尚未安装 iOS 27 模拟器运行时，
-未完成 iOS 27 启动及真机相机测试。现有 `CameraManager` 仍有并发隔离警告，
-保留 Swift 5 模式；这些警告需要在未来切换 Swift 6 语言模式前处理。
-
-系统升级核对参考：[Apple iOS 27 发布说明](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes)。
-
-### 构建项目
-
-```bash
-# 使用 Xcode 打开项目
+git clone https://github.com/Lynn09/LightMeter.git
+cd LightMeter
 open LightMeter.xcodeproj
-
-# 或使用 xcodebuild
-xcodebuild -project LightMeter.xcodeproj -scheme LightMeter -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-### 运行测试
+Select the **LightMeter** scheme and your iPhone. In **Signing & Capabilities**, choose your development team and a unique bundle identifier. Run the app and allow camera access. LiDAR is optional.
 
-```bash
-# 当前 Xcode 工程未配置 XCTest target；先执行兼容性构建检查。
-bash scripts/check-ios27-compatibility.sh
-```
+Use a physical device for live metering. The stock simulator build does not include the sample camera feed shown above. Check each lens against a trusted meter before relying on the readings for important shots.
 
-## 贡献指南
+### Verify a change
 
-1. 查看 [tasklist.md](tasklist.md) 选择一个未完成的任务
-2. 查看对应的 Feature 文档了解详细开发计划
-3. 创建分支进行开发
-4. 完成后更新任务状态
+Run these checks from the repository root on macOS.
 
-## License
+| Command | Coverage |
+| --- | --- |
+| `bash scripts/test-exposure.sh` | Exposure calculations, frame geometry, and metering behavior |
+| `bash scripts/test-rangefinder.sh` | Distance readings and camera startup recovery |
+| `bash scripts/test-localization.sh` | English and Chinese keys and format placeholders |
+| `bash scripts/test-reading-stress.sh` | Photo storage, retries, restarts, and deletion |
+| `bash scripts/check-ios27-compatibility.sh` | Unsigned simulator Debug and device Release builds with the iOS 27 SDK or newer |
 
-MIT License
+## Inside the repository
 
-## 致谢
+| Source | Responsibility |
+| --- | --- |
+| [CameraManager](LightMeter/Managers/CameraManager.swift) | Camera session, frame sampling, and depth data |
+| [MeteringViewModel](LightMeter/ViewModels/MeteringViewModel.swift) | Metering modes, selected readings, and exposure settings |
+| [ExposureCalculator](LightMeter/Models/ExposureCalculator.swift) | Exposure math and compensation |
+| [ReadingStore](LightMeter/Models/ReadingStore.swift) | Saved readings, photos, and scan attachments |
+| [Views](LightMeter/Views/) | SwiftUI viewfinder, controls, history, and scan comparison |
 
-- 设计灵感来自安塞尔·亚当斯的区域曝光法
-- 胶片预设数据参考各胶片厂商官方资料
+## Privacy and assets
+
+Camera frames and depth data are processed on the device. Saved photos and imported scan copies stay in the app and may be included in device backups. Deleting a scan copy leaves the original in Photos untouched. See the [privacy notice](doc/release/privacy.html) for details.
+
+Film presets provide metering guidance. Experimental color simulation uses separately installed lookup tables in Debug builds. The repository does not include the third-party tables. See the [resource review](doc/roadmap/spektrafilm/README.md) before distributing any derived assets.
+
+The project code uses the MIT License. The Lago di Braies photograph by [Finge Holden](https://unsplash.com/photos/a-lake-surrounded-by-mountains-and-trees-NwJ-bJk4VRE) is used under the [Unsplash License](https://unsplash.com/license).

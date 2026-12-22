@@ -26,7 +26,8 @@ targets:
     info:
       path: LightMeter/Info.plist
       properties:
-        NSCameraUsageDescription: "LightMeter 使用相机取景、测光，并在支持的设备上测距。开启「测光并拍照」后，App 会在本机保存取景照片，供你与冲扫照片对比。App 不上传照片，也不写入相册。"
+        CFBundleDisplayName: latent
+        NSCameraUsageDescription: "latent 使用相机取景、测光，并在支持的设备上测距。开启「测光并拍照」后，App 会在本机保存取景照片，供你与冲扫照片对比。App 不上传照片，也不写入相册。"
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

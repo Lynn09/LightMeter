@@ -54,7 +54,7 @@
 "停止记录" = "Stop recording";
 "光圈" = "Aperture";
 "光线尚未稳定或超出相机测光范围，请对准主体后重试。" = "Light is unstable or out of range. Aim at the subject and try again.";
-"关于 LightMeter" = "About LightMeter";
+"关于 latent" = "About latent";
 "关闭" = "Off";
 "内存占用 MiB" = "Memory (MiB)";
 "再次计时" = "Restart timer";
@@ -99,7 +99,7 @@
 "变焦倍数" = "Zoom";
 "另存高清照片" = "Also Save HD Photo";
 "可多选。仅在本机保存长边最多 4096 像素的 JPEG 副本。左滑移除，不影响相册原图。" = "Select one or more scans. Local JPEG copies are limited to 4096 px on the long edge. Swipe left to remove a copy. Originals in Photos are unchanged.";
-"在 TestFlight 中打开 LightMeter，选择发送反馈。可粘贴下方模板，补充复现步骤。提交前请检查截图中是否有私人信息。" = "Open LightMeter in TestFlight and choose Send Beta Feedback. Paste the template and add steps to reproduce the issue. Check screenshots for private information before sending.";
+"在 TestFlight 中打开 latent，选择发送反馈。可粘贴下方模板，补充复现步骤。提交前请检查截图中是否有私人信息。" = "Open latent in TestFlight and choose Send Beta Feedback. Paste the template and add steps to reproduce the issue. Check screenshots for private information before sending.";
 "在分区尺上定位，再点一次恢复明暗标记" = "Show this zone on the scale. Tap again to restore the highlight and shadow markers.";
 "基础快门" = "Base shutter speed";
 "复制反馈模板" = "Copy Feedback Template";
@@ -107,7 +107,7 @@
 "多点测光" = "Multi-spot metering";
 "多点测光 · 采样顺序" = "Multi-spot · Sample order";
 "好" = "OK";
-"如果它陪你拍下了喜欢的照片，欢迎请我喝杯咖啡。你的支持会用于维护和改进 LightMeter。" = "If LightMeter helped you take a photo you love, you can buy me a coffee. Your support helps me maintain and improve the app.";
+"如果它陪你拍下了喜欢的照片，欢迎请我喝杯咖啡。你的支持会用于维护和改进 latent。" = "If latent helped you take a photo you love, you can buy me a coffee. Your support helps me maintain and improve the app.";
 "存储空间" = "Storage";
 "完全自愿，单次付款，不会续费。所有功能都可以免费使用。" = "One optional payment. No renewal. All features are free.";
 "完成" = "Done";
@@ -277,7 +277,7 @@
 "胶卷备注 · 选填" = "Roll notes · Optional";
 "胶片" = "Film";
 "胶片标定 · %@" = "Film calibration · %@";
-"胶片标定、偏好和拍摄记录保存在本机。系统备份可能包含这些数据和照片，具体取决于设备设置。删除 App 会移除本机应用数据。LightMeter 不上传照片或记录，也不进行广告追踪。" = "Film calibration, preferences and readings stay on your device. Device backups may include this data and your photos, depending on your settings. Deleting the app removes its local data. LightMeter does not upload photos or readings or track you for advertising.";
+"胶片标定、偏好和拍摄记录保存在本机。系统备份可能包含这些数据和照片，具体取决于设备设置。删除 App 会移除本机应用数据。latent 不上传照片或记录，也不进行广告追踪。" = "Film calibration, preferences and readings stay on your device. Device backups may include this data and your photos, depending on your settings. Deleting the app removes its local data. latent does not upload photos or readings or track you for advertising.";
 "胶片模拟" = "Film Simulation";
 "胶片模拟 · " = "Film simulation · ";
 "胶片画幅" = "Film Format";

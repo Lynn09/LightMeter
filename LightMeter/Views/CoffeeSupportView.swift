@@ -91,7 +91,7 @@ struct CoffeeSupportView: View {
                     Image(systemName: "cup.and.saucer")
                         .font(.title).foregroundStyle(MeterStyle.amber)
                         .accessibilityHidden(true)
-                    Text("如果它陪你拍下了喜欢的照片，欢迎请我喝杯咖啡。你的支持会用于维护和改进 LightMeter。")
+                    Text("如果它陪你拍下了喜欢的照片，欢迎请我喝杯咖啡。你的支持会用于维护和改进 latent。")
                     Text("完全自愿，单次付款，不会续费。所有功能都可以免费使用。")
                         .font(.subheadline).foregroundStyle(MeterStyle.secondary)
                 }

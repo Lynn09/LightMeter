@@ -52,3 +52,6 @@ swiftc -module-cache-path "$test_dir/module-cache" \
 swiftc -D DEBUG -module-cache-path "$test_dir/module-cache" \
     LightMeter/Models/CameraMetrics.swift tests/CameraMetricsTests.swift -o "$test_dir/metrics-tests"
 "$test_dir/metrics-tests"
+swiftc -module-cache-path "$test_dir/module-cache" \
+    LightMeter/Models/ExposureCalculator.swift LightMeter/Models/ShutterMotion.swift tests/ShutterMotionTests.swift -o "$test_dir/shutter-motion-tests"
+"$test_dir/shutter-motion-tests"

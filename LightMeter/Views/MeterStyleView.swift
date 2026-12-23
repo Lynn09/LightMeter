@@ -33,29 +33,90 @@ struct MeterRule: View {
     }
 }
 
-/// Matte dark, slightly domed metal shutter hub with a fine outer ring.
-/// `active` turns the fine ring vermilion (metering in progress / frame held).
+/// Matte dark, slightly domed metal shutter hub with milled housing recess and fine outer ring.
+/// Supports both static `active` state and real-time `ShutterFrame` physics evaluation.
 struct ShutterKnob: View {
-    var active: Bool
+    let frame: ShutterFrame
+    let resumePressed: Bool
+    let reduceMotion: Bool
+
+    init(active: Bool) {
+        self.frame = ShutterFrame.resting(isMetering: active, isFrozen: false)
+        self.resumePressed = false
+        self.reduceMotion = false
+    }
+
+    init(frame: ShutterFrame, resumePressed: Bool = false, reduceMotion: Bool = false) {
+        self.frame = frame
+        self.resumePressed = resumePressed
+        self.reduceMotion = reduceMotion
+    }
 
     var body: some View {
+        let effectiveScale = resumePressed ? 0.94 : frame.scale
+        let effectiveY = resumePressed ? 1.5 : frame.translateY
+        let effectiveRimTop = resumePressed ? 0.12 : frame.rimTopAlpha
+        let effectiveShadowY = resumePressed ? 0.7 : frame.shadowY
+        let effectiveShadowRadius = resumePressed ? 1.4 : frame.shadowRadius
+        let effectiveRecessAlpha = resumePressed ? 0.85 : frame.recessShadowAlpha
+
         ZStack {
+            // Outer machined ring (#393A3D -> #E04624, 1.0 -> 1.5 pt).
             Circle()
-                .strokeBorder(active ? MeterStyle.vermilion : MeterStyle.paper.opacity(0.5),
-                              lineWidth: active ? 1.5 : 1)
+                .strokeBorder(
+                    ShutterPalette.mixRingColor(vermilionMix: frame.ringVermilionMix),
+                    lineWidth: frame.ringWidth
+                )
+
+            // Milled housing recess underneath dome (inset 4.5 pt).
             Circle()
-                .fill(RadialGradient(colors: [Color(red: 0.29, green: 0.29, blue: 0.30),
-                                              Color(red: 0.17, green: 0.17, blue: 0.18),
-                                              Color(red: 0.10, green: 0.10, blue: 0.11)],
-                                     center: UnitPoint(x: 0.42, y: 0.36),
-                                     startRadius: 1, endRadius: 30))
+                .fill(Color(red: 0.051, green: 0.055, blue: 0.063))
                 .overlay {
-                    Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.20), .black.opacity(0.55)],
-                                                         startPoint: .top, endPoint: .bottom),
-                                          lineWidth: 1)
+                    Circle()
+                        .strokeBorder(Color.black.opacity(effectiveRecessAlpha), lineWidth: 2)
+                        .blur(radius: 1.5)
+                        .clipShape(Circle())
                 }
-                .shadow(color: .black.opacity(0.55), radius: 2.5, y: 1.5)
+                .padding(4.5)
+
+            // 50x50 pt domed metal shutter cap (inset 5 pt).
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            Color(red: 0.29, green: 0.29, blue: 0.302),
+                            Color(red: 0.169, green: 0.169, blue: 0.180),
+                            Color(red: 0.102, green: 0.102, blue: 0.110)
+                        ],
+                        center: UnitPoint(x: 0.42, y: frame.specularCenterY),
+                        startRadius: 1,
+                        endRadius: 30
+                    )
+                )
+                .overlay {
+                    Circle()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(effectiveRimTop), .black.opacity(0.55)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
+                }
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(MeterStyle.paperWhite)
+                        .offset(x: 1)
+                        .opacity(frame.showPlayIcon ? 1 : 0)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: frame.showPlayIcon)
+                        .allowsHitTesting(false)
+                }
+                .shadow(color: .black.opacity(0.58), radius: effectiveShadowRadius, y: effectiveShadowY)
                 .padding(5)
+                .scaleEffect(effectiveScale)
+                .offset(y: effectiveY)
         }
     }
 }

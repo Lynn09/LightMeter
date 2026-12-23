@@ -15,6 +15,9 @@ struct MainMeteringView: View {
 
     @StateObject private var coffee = CoffeeStore()
     @StateObject private var cameraManager = CameraManager()
+    @StateObject private var shutterController = ShutterController()
+    @State private var spotMeasurementTask: Task<Void, Never>?
+    @State private var multiMeasurementTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
     private let distanceClock = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
@@ -103,7 +106,15 @@ struct MainMeteringView: View {
     private static let focalLengths = [21, 24, 28, 35, 40, 45, 50, 55, 75, 80, 85, 90, 105, 135, 150, 200]
     private var finderLocked: Bool {
         spotStill != nil || multiStill != nil || zoneStill != nil || !viewModel.meteringPoints.isEmpty ||
-            history.saving || cameraManager.isMetering
+            history.saving || cameraManager.isMetering || shutterController.isAnimating
+    }
+
+    private var showMeteringBanner: Bool {
+        guard isMeteringMode else { return false }
+        if viewModel.mode == .spot {
+            return shutterController.shouldShowSlowMeteringBanner(cameraIsMetering: cameraManager.isMetering)
+        }
+        return cameraManager.isMetering
     }
     private var gate: FilmGate {
         FilmGate.allCases.first { $0.dimensions.circle == circle } ?? .small
@@ -158,11 +169,14 @@ struct MainMeteringView: View {
                     onPreviewStateChange: { cameraManager.previewDidChange($0) },
                     onPreviewLayerAvailable: { cameraManager.registerPreviewLayer($0) },
                     isMetering: isMeteringMode && cameraManager.isMetering,
+                    showMeteringBanner: showMeteringBanner,
                     meteringMessage: isMeteringMode ? cameraManager.meteringMessage : nil,
                     previewCompensation: viewModel.previewCompensation,
                     assistDisplay: cameraManager.assistDisplay,
                     frozen: showingFrozen ? frozen : nil, assistMode: assistMode,
-                    simulationKey: simulationKey, effects: filmEffects
+                    simulationKey: simulationKey, effects: filmEffects,
+                    shutterController: viewModel.mode == .spot ? shutterController : nil,
+                    reduceMotion: reduceMotion
                 )
                 .frame(maxHeight: .infinity)
                 .overlay {
@@ -191,7 +205,7 @@ struct MainMeteringView: View {
             .onChange(of: showingFrozen) { _ in updateAssist() }
             .onChange(of: isMeteringMode) { _ in updateAssist() }
             .overlay(alignment: .topLeading) {
-                if isMeteringMode && expandedControl != .film && !cameraManager.isMetering && cameraManager.meteringMessage == nil {
+                if isMeteringMode && expandedControl != .film && !showMeteringBanner && cameraManager.meteringMessage == nil {
                     HStack(alignment: .top) {
                         assistButton
                         Spacer()
@@ -279,7 +293,8 @@ struct MainMeteringView: View {
                 if scenePhase != .background { cameraManager.startSession() }
             }
             .onDisappear {
-                // 停止相机会话
+                // 停止相机会话并取消进行中的测光与快门动效
+                cancelActiveMetering()
                 cameraManager.stopSession()
             }
 
@@ -411,10 +426,13 @@ struct MainMeteringView: View {
                 }.accessibilityLabel("胶卷与器材")
             }
             .padding(.horizontal, 12)
-            .onChange(of: viewModel.mode) { _ in
+            .onChange(of: viewModel.mode) { newMode in
                 expandedControl = nil
                 selectedZone = nil
-                cameraManager.cancelMetering()
+                cancelActiveMetering()
+                if newMode == .spot {
+                    shutterController.syncExternalFrozen(spotStill != nil)
+                }
             }
             if isMeteringMode {
                 meteringControls
@@ -448,8 +466,25 @@ struct MainMeteringView: View {
         .foregroundStyle(MeterStyle.paper)
         .background(MeterStyle.body.ignoresSafeArea())
         .tint(MeterStyle.paperWhite)
-        .onAppear { cameraManager.setHDEnabled(hdEnabled) }
+        .onAppear {
+            cameraManager.setHDEnabled(hdEnabled)
+            shutterController.prepareHaptics()
+            shutterController.syncExternalFrozen(spotStill != nil)
+        }
         .onChange(of: hdEnabled) { cameraManager.setHDEnabled($0) }
+        .onChange(of: spotStill != nil) { frozen in
+            shutterController.syncExternalFrozen(frozen)
+        }
+        .onChange(of: cameraManager.isRunning) { running in
+            if !running && (spotMeasurementTask != nil || shutterController.isBlockingTrigger) {
+                cancelActiveMetering()
+            }
+        }
+        .onChange(of: cameraManager.error != nil) { hasError in
+            if hasError && (spotMeasurementTask != nil || shutterController.isBlockingTrigger) {
+                cancelActiveMetering()
+            }
+        }
         .task { await history.load() }
         .onChange(of: finder) { request in
             cameraManager.setFinder(request, restart: scenePhase == .active)
@@ -490,6 +525,7 @@ struct MainMeteringView: View {
                     if scenePhase != .background { cameraManager.startSession() }
                 }
             } else if phase == .background {
+                cancelActiveMetering()
                 cameraManager.stopSession()
             }
         }
@@ -631,29 +667,43 @@ struct MainMeteringView: View {
                         else { viewModel.unlockShutter() }
                     }
                 } else {
-                    ZoneScaleView(
-                        minZone: viewModel.filmCalibration.minZone,
-                        maxZone: viewModel.filmCalibration.maxZone,
-                        meteringPoints: viewModel.meteringPoints,
-                        map: zoneMap,
-                        compensation: viewModel.previewCompensation,
-                        step: viewModel.fullStops ? 1 : 1.0 / 3,
-                        onShutterOffsetChange: { offset in
-                            viewModel.updateShutterDragOffset(offset)
-                        },
-                        onShutterOffsetEnd: { offset in
-                            viewModel.endShutterDragWithOffset(offset)
-                        },
-                        onReset: viewModel.resetShutterOffset
-                    )
+                    TimelineView(.animation(paused: !(viewModel.activeMethod == .spot && shutterController.needsFrames))) { _ in
+                        let kick = viewModel.activeMethod == .spot
+                            ? CGFloat(shutterController.frame(cameraIsMetering: cameraManager.isMetering,
+                                                              reduceMotion: reduceMotion).pointerKick)
+                            : 0
+                        ZoneScaleView(
+                            minZone: viewModel.filmCalibration.minZone,
+                            maxZone: viewModel.filmCalibration.maxZone,
+                            meteringPoints: viewModel.meteringPoints,
+                            map: zoneMap,
+                            compensation: viewModel.previewCompensation,
+                            step: viewModel.fullStops ? 1 : 1.0 / 3,
+                            pointerKick: kick,
+                            onShutterOffsetChange: { offset in
+                                viewModel.updateShutterDragOffset(offset)
+                            },
+                            onShutterOffsetEnd: { offset in
+                                viewModel.endShutterDragWithOffset(offset)
+                            },
+                            onReset: viewModel.resetShutterOffset
+                        )
+                    }
                     .padding(.horizontal, 16)
                     .transition(.opacity)
                 }
             }
             .frame(height: zoneMap == nil ? 60 : 78)
             .animation(reduceMotion ? nil : MeterStyle.settle, value: expandedControl)
-            ExposureInfoView(viewModel: viewModel, onApertureTap: { toggle(.aperture) },
-                             onShutterTap: { toggle(.shutter) })
+            TimelineView(.animation(paused: !(viewModel.activeMethod == .spot && shutterController.needsFrames))) { _ in
+                let frame = viewModel.activeMethod == .spot
+                    ? shutterController.frame(cameraIsMetering: cameraManager.isMetering, reduceMotion: reduceMotion)
+                    : nil
+                ExposureInfoView(viewModel: viewModel, onApertureTap: { toggle(.aperture) },
+                                 onShutterTap: { toggle(.shutter) },
+                                 shutterHighlight: frame?.readoutBright ?? 0,
+                                 shutterDetentY: CGFloat(frame?.readoutShift ?? 0))
+            }
             actionBar
                 .frame(height: compact ? 62 : 68)
                 .padding(.horizontal, 18)
@@ -704,26 +754,19 @@ struct MainMeteringView: View {
                     .accessibilityLabel("曝光补偿归零")
                 }
                 if viewModel.activeMethod == .spot {
-                    Button {
-                        if spotStill != nil {
-                            spotStill = nil
-                            savedIDs[.spot] = nil
-                            viewModel.meteringPoints.removeAll()
-                            viewModel.resetToAutoExposure()
-                        } else {
-                            measure(at: CGPoint(x: 0.5, y: 0.5))
-                        }
-                    } label: {
-                        ShutterKnob(active: cameraManager.isMetering || spotStill != nil)
-                            .frame(width: 60, height: 60)
-                    }
-                    .overlay {
-                        if spotStill != nil {
-                            Image(systemName: "play.fill").foregroundStyle(MeterStyle.paperWhite).allowsHitTesting(false)
-                        }
-                    }
-                    .accessibilityLabel(spotStill != nil ? String(localized: "继续取景") : savePhoto ? String(localized: "测光并拍照") : String(localized: "中央测光"))
-                    .disabled((!cameraManager.isRunning && spotStill == nil) || cameraManager.isMetering || history.saving)
+                    MechanicalShutterButton(
+                        controller: shutterController,
+                        isFrozen: spotStill != nil,
+                        isMetering: cameraManager.isMetering,
+                        isDisabled: (!cameraManager.isRunning && spotStill == nil)
+                            || cameraManager.isMetering
+                            || history.saving
+                            || shutterController.isBlockingTrigger,
+                        savePhoto: savePhoto,
+                        reduceMotion: reduceMotion,
+                        onTrigger: triggerSpotShutter,
+                        onResume: resumeSpotFromFrozen
+                    )
                 } else if viewModel.activeMethod == .zones {
                     zoneActions
                 } else {
@@ -795,7 +838,7 @@ struct MainMeteringView: View {
         zoneStill = nil
         multiStill = nil
         savedIDs.removeAll()
-        cameraManager.cancelMetering()
+        cancelActiveMetering(clearFrozen: true)
         if cameraManager.rangefinder.isLocked { cameraManager.toggleDistanceLock() }
         expandedControl = nil
         viewModel.newFrame()
@@ -976,11 +1019,111 @@ struct MainMeteringView: View {
         }
     }
 
+    private func cancelActiveMetering(clearFrozen: Bool = false) {
+        spotMeasurementTask?.cancel()
+        spotMeasurementTask = nil
+        multiMeasurementTask?.cancel()
+        multiMeasurementTask = nil
+        cameraManager.cancelMetering()
+        shutterController.cancel(clearFrozen: clearFrozen)
+    }
+
+    private func resumeSpotFromFrozen() {
+        guard spotStill != nil,
+              shutterController.resumeFromFrozen(historySaving: history.saving,
+                                                 cameraIsMetering: cameraManager.isMetering) else { return }
+        spotStill = nil
+        savedIDs[.spot] = nil
+        viewModel.meteringPoints.removeAll()
+        viewModel.resetToAutoExposure()
+    }
+
+    /// Single valid spot-shutter event: starts the 0.75x mechanical motion AND real exposure
+    /// measurement/calculation immediately in overlap, never waiting for animation completion.
+    private func triggerSpotShutter() {
+        guard !showingFrozen, spotStill == nil, viewModel.mode == .spot,
+              viewModel.canAddMeteringPoint, !cameraManager.isMetering, !history.saving,
+              scenePhase != .background else { return }
+
+        let currentReduceMotion = reduceMotion
+        guard let token = shutterController.beginShot(
+            cameraReady: cameraManager.isRunning,
+            historySaving: history.saving,
+            inSpotMode: viewModel.mode == .spot,
+            reduceMotion: currentReduceMotion
+        ) else { return }
+
+        let includePhoto = savePhoto
+        let center = CGPoint(x: 0.5, y: 0.5)
+        spotMeasurementTask?.cancel()
+        spotMeasurementTask = Task { @MainActor in
+            defer {
+                if shutterController.isCurrentShot(token) {
+                    shutterController.completeMeasurement(
+                        token: token,
+                        succeeded: false,
+                        frozeFrame: false,
+                        reduceMotion: currentReduceMotion
+                    )
+                }
+                if !shutterController.isMeasuring {
+                    spotMeasurementTask = nil
+                }
+            }
+
+            let reading: CameraMeteringReading?
+            var still: Still?
+            if includePhoto {
+                if let capture = await cameraManager.meterWithFrame(at: center) {
+                    reading = capture.reading
+                    still = (capture.frame, capture.image)
+                } else {
+                    reading = nil
+                }
+            } else {
+                reading = await cameraManager.meter(at: center)
+            }
+
+            guard !Task.isCancelled, shutterController.isCurrentShot(token) else { return }
+            guard viewModel.mode == .spot, scenePhase != .background else {
+                shutterController.cancel()
+                return
+            }
+
+            guard let reading else {
+                shutterController.completeMeasurement(
+                    token: token,
+                    succeeded: false,
+                    frozeFrame: false,
+                    reduceMotion: currentReduceMotion
+                )
+                return
+            }
+
+            // Commit immediately upon convergence without delaying for the shutter rebound.
+            viewModel.addMeteringPoint(x: center.x, y: center.y, ev100: reading.ev100,
+                                       rawEV100: reading.rawEV100, cameraID: reading.cameraID,
+                                       sampledAt: reading.capturedAt)
+            if let still {
+                spotStill = still
+                saveReading(still: still)
+            }
+            shutterController.completeMeasurement(
+                token: token,
+                succeeded: true,
+                frozeFrame: still != nil,
+                reduceMotion: currentReduceMotion
+            )
+        }
+    }
+
     private func measure(at location: CGPoint) {
         guard !showingFrozen, viewModel.canAddMeteringPoint, !cameraManager.isMetering, !history.saving else { return }
         let mode = viewModel.mode
         let includePhoto = mode == .spot && savePhoto
-        Task {
+        multiMeasurementTask?.cancel()
+        multiMeasurementTask = Task { @MainActor in
+            defer { multiMeasurementTask = nil }
             let reading: CameraMeteringReading
             var still: Still?
             if includePhoto {
@@ -991,7 +1134,7 @@ struct MainMeteringView: View {
                 guard let result = await cameraManager.meter(at: location) else { return }
                 reading = result
             }
-            guard viewModel.mode == mode, scenePhase != .background else { return }
+            guard !Task.isCancelled, viewModel.mode == mode, scenePhase != .background else { return }
             viewModel.addMeteringPoint(x: location.x, y: location.y, ev100: reading.ev100,
                                        rawEV100: reading.rawEV100, cameraID: reading.cameraID,
                                        sampledAt: reading.capturedAt)

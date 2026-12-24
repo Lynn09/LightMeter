@@ -1,26 +1,30 @@
 import SwiftUI
 
 enum MeterStyle {
+    private static func color(_ token: SRGBColor) -> Color {
+        Color(red: token.r, green: token.g, blue: token.b)
+    }
+
     /// Deep Graphite #1B1C1E
-    static let body = Color(red: 0.106, green: 0.110, blue: 0.118)
+    static let body = color(MeterTokens.body)
     /// Warm Ivory #EFECE2 — primary text and marks.
-    static let paper = Color(red: 0.937, green: 0.925, blue: 0.886)
+    static let paper = color(MeterTokens.paper)
     /// Warm Paper #F3EFE6 — emphasised readouts and selected labels.
-    static let paperWhite = Color(red: 0.953, green: 0.937, blue: 0.902)
+    static let paperWhite = color(MeterTokens.paperWhite)
     /// Dial Vermilion #E04624 — only for fine selection marks and pointers, never body text.
-    static let vermilion = Color(red: 0.878, green: 0.275, blue: 0.141)
+    static let vermilion = color(MeterTokens.vermilion)
     /// Highlight semantic (zebra, brightest zone, warnings). Kept distinct from the accent.
-    static let amber = Color(red: 0.871, green: 0.71, blue: 0.478)
+    static let amber = color(MeterTokens.amber)
     /// Muted Stone #8A8984 — secondary text, ≥4.5:1 on Deep Graphite.
-    static let secondary = Color(red: 0.541, green: 0.537, blue: 0.518)
-    static let line = Color(red: 0.224, green: 0.227, blue: 0.239)
+    static let secondary = color(MeterTokens.secondary)
+    static let line = color(MeterTokens.line)
     /// Shadow semantic (darkest zone).
-    static let shadow = Color(red: 0.644, green: 0.796, blue: 0.816)
+    static let shadow = color(MeterTokens.shadow)
     static let glass = Color.black.opacity(0.58)
-    static let inset: CGFloat = 16
-    static let gap: CGFloat = 8
-    static let target: CGFloat = 44
-    static let corner: CGFloat = 5
+    static let inset: CGFloat = MeterTokens.inset
+    static let gap: CGFloat = MeterTokens.gap
+    static let target: CGFloat = MeterTokens.target
+    static let corner: CGFloat = MeterTokens.corner
     static let readout = Font.system(size: 32, weight: .medium).monospacedDigit()
     static let label = Font.caption.weight(.medium)
     static let settle = Animation.easeOut(duration: 0.24)

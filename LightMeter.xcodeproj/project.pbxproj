@@ -20,6 +20,9 @@
 		C8F505A44B5D303E05ADB9C4 /* ExposureCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 886C6492BD1983B14D2DEC87 /* ExposureCalculator.swift */; };
 		CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 160944A873C68C8AB79474C6 /* FilmSelectorView.swift */; };
 		27BF000000000000000000F8 /* CoffeeSupportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F8 /* CoffeeSupportView.swift */; };
+		27BF000000000000000000FC /* ShutterMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000FC /* ShutterMotion.swift */; };
+		27BF000000000000000000FA /* ShutterHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000FA /* ShutterHaptics.swift */; };
+		27BF000000000000000000FB /* ShutterMotionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000FB /* ShutterMotionViews.swift */; };
 		27BF000000000000000000F7 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F7 /* DiagnosticsView.swift */; };
 		27BF000000000000000000F5 /* StorageUsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F5 /* StorageUsageView.swift */; };
 		27BF000000000000000000F4 /* FilmMarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AF000000000000000000F4 /* FilmMarkView.swift */; };
@@ -56,6 +59,9 @@
 		05CC5449066C71C1FEB3A67E /* LightMeter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LightMeter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		160944A873C68C8AB79474C6 /* FilmSelectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmSelectorView.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F8 /* CoffeeSupportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoffeeSupportView.swift; sourceTree = "<group>"; };
+		27AF000000000000000000FC /* ShutterMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShutterMotion.swift; sourceTree = "<group>"; };
+		27AF000000000000000000FA /* ShutterHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShutterHaptics.swift; sourceTree = "<group>"; };
+		27AF000000000000000000FB /* ShutterMotionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShutterMotionViews.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F7 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsView.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F5 /* StorageUsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageUsageView.swift; sourceTree = "<group>"; };
 		27AF000000000000000000F4 /* FilmMarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmMarkView.swift; sourceTree = "<group>"; };
@@ -117,6 +123,7 @@
 				27AF000000000000000000F4 /* FilmMarkView.swift */,
 				27AF000000000000000000F3 /* ScanComparisonView.swift */,
 				27AF00000000000000000011 /* MeterStyleView.swift */,
+				27AF000000000000000000FB /* ShutterMotionViews.swift */,
 				27AF0000000000000000000F /* ReadingHistoryView.swift */,
 				27AF0000000000000000000B /* ZoneMeteringOverlay.swift */,
 				27AF00000000000000000009 /* FilmCalibrationView.swift */,
@@ -134,6 +141,7 @@
 			isa = PBXGroup;
 			children = (
 				27AF00000000000000000002 /* LiDARDepthReceiver.swift */,
+				27AF000000000000000000FA /* ShutterHaptics.swift */,
 				FC7E868FA671CF4569B78E76 /* CameraManager.swift */,
 			);
 			path = Managers;
@@ -187,6 +195,7 @@
 				27AF00000000000000000008 /* PreviewAssist.swift */,
 				27AF000000000000000000F9 /* MeterTokens.swift */,
 				27AF000000000000000000F6 /* CameraMetrics.swift */,
+				27AF000000000000000000FC /* ShutterMotion.swift */,
 				27AF000000000000000000F2 /* FilmRenderer.swift */,
 				27AF000000000000000000F1 /* FrameGeometry.swift */,
 				27AF00000000000000000010 /* PreviewPhoto.swift */,
@@ -312,6 +321,9 @@
 				33CA67A1ACB6BC402D3AF4AA /* FilmPreset.swift in Sources */,
 				CA7EAEDD44CD59CAF100EA87 /* FilmSelectorView.swift in Sources */,
 				27BF000000000000000000F8 /* CoffeeSupportView.swift in Sources */,
+				27BF000000000000000000FC /* ShutterMotion.swift in Sources */,
+				27BF000000000000000000FA /* ShutterHaptics.swift in Sources */,
+				27BF000000000000000000FB /* ShutterMotionViews.swift in Sources */,
 				27BF000000000000000000F7 /* DiagnosticsView.swift in Sources */,
 				27BF000000000000000000F5 /* StorageUsageView.swift in Sources */,
 				27BF000000000000000000F4 /* FilmMarkView.swift in Sources */,

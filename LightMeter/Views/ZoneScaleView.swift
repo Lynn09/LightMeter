@@ -8,6 +8,7 @@ struct ZoneScaleView: View {
     let map: ZoneMap?
     let compensation: Double
     let step: Double
+    var pointerKick: CGFloat = 0
     var onShutterOffsetChange: (Double) -> Void
     var onShutterOffsetEnd: (Double) -> Void
     var onReset: () -> Void
@@ -53,7 +54,7 @@ struct ZoneScaleView: View {
                         }
                         return
                     }
-                    let pointerX = x(min(10, max(0, 5 + compensation)))
+                    let pointerX = x(min(10, max(0, 5 + compensation))) + pointerKick
                     let pointer = CGRect(x: pointerX - 1, y: 9, width: 2, height: 21)
                     context.fill(Path(roundedRect: pointer, cornerRadius: 1), with: .color(MeterStyle.vermilion))
                     for point in meteringPoints {

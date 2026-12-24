@@ -33,6 +33,7 @@ struct CameraPreviewView: View {
     var onPreviewStateChange: (Bool) -> Void = { _ in }
     var onPreviewLayerAvailable: (AVCaptureVideoPreviewLayer) -> Void = { _ in }
     var isMetering = false
+    var showMeteringBanner: Bool? = nil
     var meteringMessage: String?
     var previewCompensation = 0.0
     var assistDisplay: PreviewAssistDisplay?
@@ -40,6 +41,8 @@ struct CameraPreviewView: View {
     var assistMode: PreviewAssist.Mode = .off
     var simulationKey: String? = nil
     var effects = FilmEffects()
+    var shutterController: ShutterController? = nil
+    var reduceMotion = false
 
     // MARK: - Body
 
@@ -80,20 +83,37 @@ struct CameraPreviewView: View {
                 if mode == .metering && frozen == nil {
                     meteringPointsOverlay(in: geometry)
                 } else if mode == .spot {
-                    ZStack {
-                        SpotCorners()
-                            .stroke(isMetering ? MeterStyle.vermilion : MeterStyle.paper, lineWidth: 1.5)
-                            .frame(width: 46, height: 46)
-                        // Single central aiming point.
-                        Circle()
-                            .fill(MeterStyle.vermilion)
-                            .frame(width: 4, height: 4)
+                    if let shutterController {
+                        SpotReticleOverlay(
+                            controller: shutterController,
+                            isMetering: isMetering,
+                            reduceMotion: reduceMotion
+                        )
+                    } else {
+                        ZStack {
+                            SpotCorners()
+                                .stroke(isMetering ? MeterStyle.vermilion : MeterStyle.paper, lineWidth: 1.5)
+                                .frame(width: 46, height: 46)
+                            // Single central aiming point.
+                            Circle()
+                                .fill(MeterStyle.vermilion)
+                                .frame(width: 4, height: 4)
+                        }
+                        .shadow(color: .black.opacity(0.6), radius: 2)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     }
-                    .shadow(color: .black.opacity(0.6), radius: 2)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
                 } else if mode == .rangefinder {
                     CenterRangefinderView(isLocked: isDistanceLocked)
+                }
+
+                // Mechanical focal-plane dual curtain (strictly inside clipped viewfinder).
+                if mode == .spot, let shutterController {
+                    ShutterCurtainOverlay(
+                        controller: shutterController,
+                        cameraIsMetering: isMetering,
+                        reduceMotion: reduceMotion
+                    )
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -121,8 +141,8 @@ struct CameraPreviewView: View {
                     .padding(12)
                     .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 8))
                     .padding(16)
-                } else if !isSessionRunning || isMetering {
-                    ProgressView(isMetering ? String(localized: "正在测光…") : String(localized: "正在启动相机…"))
+                } else if !isSessionRunning || (showMeteringBanner ?? isMetering) {
+                    ProgressView((showMeteringBanner ?? isMetering) ? String(localized: "正在测光…") : String(localized: "正在启动相机…"))
                         .tint(.white)
                         .foregroundStyle(.white)
                         .padding(16)
@@ -365,6 +385,34 @@ private struct FrozenPreview: View {
             .resizable()
             .frame(width: CGFloat(source.width), height: CGFloat(source.height))
             .transformEffect(frame.transform(image: source, size: size))
+    }
+}
+
+private struct SpotReticleOverlay: View {
+    @ObservedObject var controller: ShutterController
+    let isMetering: Bool
+    let reduceMotion: Bool
+
+    var body: some View {
+        TimelineView(.animation(paused: !controller.needsFrames)) { _ in
+            let frame = controller.frame(cameraIsMetering: isMetering, reduceMotion: reduceMotion)
+            let cornerColor = ShutterPalette.mixSpotColor(
+                vermilionMix: frame.spotVermilionMix,
+                warmMix: frame.spotWarmMix
+            )
+            ZStack {
+                SpotCorners()
+                    .stroke(cornerColor, lineWidth: 1.5)
+                    .frame(width: frame.spotSize, height: frame.spotSize)
+                // Single central aiming point.
+                Circle()
+                    .fill(MeterStyle.vermilion)
+                    .frame(width: 4, height: 4)
+            }
+            .shadow(color: .black.opacity(0.6), radius: 2)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

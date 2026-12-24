@@ -180,6 +180,44 @@ if m_pid and products:
     check(products[0].get("productID") == m_pid.group(1), f"Coffee productID mismatch: code={m_pid.group(1)} storekit={products[0].get('productID')}")
     check(products[0].get("type") == "Consumable", f"Coffee product must be Consumable, got {products[0].get('type')}")
 
+# 8. project.pbxproj structural integrity (catches duplicate 24-hex object IDs & dangling refs)
+pbx_lint = subprocess.run(["plutil", "-lint", str(pbx_path)], capture_output=True, text=True)
+check(pbx_lint.returncode == 0, f"plutil -lint failed on project.pbxproj: {pbx_lint.stderr.strip() or pbx_lint.stdout.strip()}")
+from collections import Counter
+obj_defs = re.findall(r'^\t\t([0-9A-F]{24})(?: /\*.*?\*/)? = \{', pbx, re.M)
+dup_ids = sorted(k for k, v in Counter(obj_defs).items() if v > 1)
+check(not dup_ids, f"Duplicate 24-hex object IDs in project.pbxproj: {dup_ids}")
+defined_ids = set(obj_defs)
+build_file_ids = set(re.findall(r'^\t\t([0-9A-F]{24})(?: /\*.*?\*/)? = \{isa = PBXBuildFile;', pbx, re.M))
+for ref in re.findall(r'fileRef = ([0-9A-F]{24})', pbx):
+    check(ref in defined_ids, f"Dangling fileRef in project.pbxproj: {ref}")
+if sources_match:
+    files_block = re.search(r'files = \((.*?)\);', sources_match.group(1), re.S)
+    if files_block:
+        for bid in re.findall(r'([0-9A-F]{24})\s*/\*', files_block.group(1)):
+            check(bid in build_file_ids, f"Dangling PBXSourcesBuildPhase build file ID in project.pbxproj: {bid}")
+
+# 9. Local Markdown link integrity in README.md and AGENTS.md
+for md_name in ("README.md", "AGENTS.md"):
+    md_path = ROOT / md_name
+    if not md_path.exists():
+        continue
+    md_text = md_path.read_text()
+    for target in re.findall(r'\]\(([^)#]+)(?:#[^)]*)?\)', md_text):
+        target = target.strip()
+        if target.startswith(("http://", "https://", "mailto:", "file://")):
+            continue
+        check((ROOT / target).exists(), f"Broken local link in {md_name}: {target}")
+
+# 10. Forbid release-stripped bare assert() calls in host test suites (use precondition/fatalError)
+for test_file in sorted((ROOT / "tests").glob("*.swift")):
+    for idx, line in enumerate(test_file.read_text().splitlines(), 1):
+        stripped = line.lstrip()
+        if stripped.startswith("//"):
+            continue
+        if re.search(r'(?<![A-Za-z0-9_.])assert\(', line):
+            errors.append(f"Bare assert() stripped in -O builds found at {test_file.relative_to(ROOT)}:{idx}")
+
 if errors:
     for err in errors:
         print(f"LINT FAIL: {err}", file=sys.stderr)

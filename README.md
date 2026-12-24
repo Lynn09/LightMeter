@@ -9,7 +9,7 @@ latent (潜像) is an iPhone light meter for film photographers. Preview a compo
   <img src="ui-design/campaign/latent/ui/en/latent-ui-04.png" width="48%" alt="Nine-zone reading of the same lake with a bright sky and shaded trees">
 </p>
 
-[English gallery](ui-design/campaign/latent/ui/en/README.md) · [中文界面](ui-design/campaign/latent/ui/README.md) · [Development roadmap](doc/roadmap/Backlog.md)
+[English gallery](ui-design/campaign/latent/ui/en/README.md) · [中文界面](ui-design/campaign/latent/ui/README.md)
 
 The screenshots show native SwiftUI controls in the iOS simulator with a sample scene and readings. The project is in development. The Xcode scheme and source directory still use the name `LightMeter`.
 
@@ -67,6 +67,6 @@ Run these checks from the repository root on macOS.
 
 Camera frames and depth data are processed on the device. Saved photos and imported scan copies stay in the app and may be included in device backups. Deleting a scan copy leaves the original in Photos untouched. See the [privacy notice](doc/release/privacy.html) for details.
 
-Film presets provide metering guidance. Experimental color simulation uses separately installed lookup tables in Debug builds. The repository does not include the third-party tables. See the [resource review](doc/roadmap/spektrafilm/README.md) before distributing any derived assets.
+Film presets provide metering guidance. Experimental color simulation uses separately installed lookup tables in Debug builds. The repository does not include the third-party tables. See the [resource manifest](doc/roadmap/spektrafilm/manifest.json) (checked by [audit.py](doc/roadmap/spektrafilm/audit.py)) before distributing any derived assets.
 
 The project code uses the MIT License. The Lago di Braies photograph by [Finge Holden](https://unsplash.com/photos/a-lake-surrounded-by-mountains-and-trees-NwJ-bJk4VRE) is used under the [Unsplash License](https://unsplash.com/license).
